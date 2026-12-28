@@ -1,0 +1,69 @@
+import { type AsyncDuckDBConnection, AsyncDuckDB, VoidLogger } from "@duckdb/duckdb-wasm";
+import workerUrl from "@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url";
+import wasmUrl from "virtual:duckdb-wasm";
+import { z } from "zod";
+import { indexSql, viewsSql } from "./init_sql.ts";
+
+let session: Promise<AsyncDuckDBConnection> | null = null;
+
+/** The page's one DuckDB session, started on first use. */
+function connect(): Promise<AsyncDuckDBConnection> {
+  session ??= start().catch((error: unknown) => {
+    session = null;
+    throw error;
+  });
+  return session;
+}
+
+async function start(): Promise<AsyncDuckDBConnection> {
+  const db = new AsyncDuckDB(new VoidLogger(), new Worker(workerUrl));
+  const wasm = URL.createObjectURL(await fetchWasm());
+  try {
+    await db.instantiate(wasm);
+  } finally {
+    URL.revokeObjectURL(wasm);
+  }
+  // Counts and sums come back as 64-bit integers, which would otherwise surface as BigInts.
+  await db.open({ query: { castBigIntToDouble: true, castDecimalToDouble: true } });
+  return db.connect();
+}
+
+/** Shipped gzipped, to fit under Cloudflare's asset size limit. See `vite.config.ts`. */
+async function fetchWasm(): Promise<Blob> {
+  const res = await fetch(wasmUrl);
+  if (!res.ok || !res.body) throw new Error(`DuckDB's WebAssembly returned ${res.status}`);
+  const body = wasmUrl.endsWith(".gz")
+    ? res.body.pipeThrough(new DecompressionStream("gzip"))
+    : res.body;
+  const bytes = await new Response(body).arrayBuffer();
+  return new Blob([bytes], { type: "application/wasm" });
+}
+
+/** Read the index and define the views. Run it again to pick up new snapshots. */
+export async function refresh(): Promise<{ files: number }> {
+  const conn = await connect();
+  await conn.query(indexSql(location.origin));
+  const [count] = await query(
+    z.object({ files: z.number() }),
+    "SELECT count(*) AS files FROM files",
+  );
+  const files = count?.files ?? 0;
+  if (files > 0) await conn.query(viewsSql);
+  return { files };
+}
+
+/** Run one query. `params` fill its `?`s. */
+export async function query<Row extends z.ZodType>(
+  row: Row,
+  sql: string,
+  params: readonly (string | number)[] = [],
+): Promise<z.infer<Row>[]> {
+  const conn = await connect();
+  const statement = await conn.prepare(sql);
+  try {
+    const result = await statement.query(...params);
+    return z.array(row).parse(result.toArray().map((r: { toJSON(): unknown }) => r.toJSON()));
+  } finally {
+    await statement.close();
+  }
+}

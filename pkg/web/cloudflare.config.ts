@@ -9,7 +9,9 @@ export default defineConfig({
     name,
     entrypoint,
     compatibilityDate: "2026-12-01",
-    assets: { notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*"] },
+    // No single-page-app fallback: there are no client-side routes, and `/assets/*` is cached for
+    // a year, so index.html must never be what a missing asset's URL returns.
+    assets: { runWorkerFirst: ["/api/*"] },
     cache: { enabled: true, crossVersionCache: true },
     observability: { enabled: true },
     triggers: [triggers.scheduled({ schedule: "50 * * * *" })],

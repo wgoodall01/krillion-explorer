@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@import "@fontsource/vt323";
+@import "@fontsource-variable/ibm-plex-sans";
+
+/*
+ * One palette, always dark: it's the bottom of the sea. Colour is spent on a single question,
+ * whether an answer was overpaid or underpaid, so nothing else gets any. The pair passes the
+ * dataviz checks on this surface (colour-blind separation 13.5, contrast above 3:1).
+ */
+@theme {
+  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "VT323", ui-monospace, monospace;
+  --color-sea: #071a2c;
+  --color-raised: #0f2a42;
+  --color-zone: #12314c;
+  --color-line: #21435f;
+  --color-ink: #e8f2f8;
+  --color-muted: #9fb7c8;
+  --color-verdict-over: #f0705a;
+  --color-verdict-under: #17a5b8;
+  --color-verdict-right: #6d8aa3;
+}
+
+html {
+  color-scheme: dark;
+  background: var(--color-sea);
+  color: var(--color-ink);
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  * {
+    transition: none !important;
+  }
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  line-height: 1;
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+select,
+input,
+button {
+  min-height: 2.5rem;
+}
