@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { z } from "zod";
 import { DepthChart } from "./charts/DepthChart.tsx";
 import { Sankey } from "./charts/Sankey.tsx";
-import { type Snapshot, useRows, useSnapshots, today, useJudged, parquet } from "./lib/data.ts";
+import { type Snapshot, useRows, useSnapshots, today, useJudged } from "./lib/data.ts";
 import {
   compact,
   dayLabel,
@@ -12,6 +12,7 @@ import {
   VERDICT_NAMES,
 } from "./lib/format.ts";
 import { useParam } from "./lib/hooks.ts";
+import { readParquet } from "./lib/init_sql.ts";
 import { Advanced } from "./sections/Advanced.tsx";
 import { AnswerTable } from "./sections/AnswerTable.tsx";
 import { Changes } from "./sections/Changes.tsx";
@@ -75,14 +76,23 @@ export function App() {
           />
         </div>
       </header>
-      <Day snapshot={snapshot} first={ofDay.at(-1) ?? snapshot} />
+      <Day snapshot={snapshot} first={ofDay.at(-1) ?? snapshot} all={all} />
     </>
   );
 }
 
-function Day({ snapshot, first }: { snapshot: Snapshot; first: Snapshot }) {
+function Day({
+  snapshot,
+  first,
+  all,
+}: {
+  snapshot: Snapshot;
+  /** The same day's earliest snapshot. */
+  first: Snapshot;
+  all: readonly Snapshot[];
+}) {
   const table = useJudged(snapshot);
-  const questions = useRows(Question, `FROM ${parquet(snapshot.question)} ORDER BY id`);
+  const questions = useRows(Question, `FROM ${readParquet([snapshot.question])} ORDER BY id`);
   if (table.isError || questions.isError) {
     return <Notice>Couldn't load this snapshot. Reload to try again.</Notice>;
   }
@@ -94,6 +104,7 @@ function Day({ snapshot, first }: { snapshot: Snapshot; first: Snapshot }) {
       questions={questions.data}
       snapshot={snapshot}
       first={first}
+      all={all}
     />
   );
 }
@@ -104,6 +115,7 @@ function Report({
   questions,
   snapshot,
   first,
+  all,
 }: {
   /** The snapshot, as a local DuckDB table. */
   table: string;
@@ -112,6 +124,7 @@ function Report({
   questions: z.infer<typeof Question>[];
   snapshot: Snapshot;
   first: Snapshot;
+  all: readonly Snapshot[];
 }) {
   const [q, setQ] = useParam("q");
   const [size, setSize] = useParam("size");
@@ -230,7 +243,7 @@ function Report({
         title="Advanced: ask your own questions"
         intro="This page is a DuckDB session reading public Parquet files, and everything above is a query against it. Use it here, or take it home."
       >
-        <Advanced />
+        <Advanced snapshots={all} />
       </Section>
     </main>
   );

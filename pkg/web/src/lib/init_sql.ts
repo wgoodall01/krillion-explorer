@@ -112,3 +112,31 @@ FROM answer a JOIN question q ON (q.dt, q.id) = (a.dt, a.id)
 WHERE a.tier = 'krillion'
 ORDER BY q.dt, q.id;
 `;
+
+/** Several files from the index, as something to select from. */
+export const readParquet = (urls: readonly string[]) =>
+  `read_parquet([${urls.map((url) => `'${url}'`).join(", ")}], hive_partitioning = true)`;
+
+/**
+ * Append files to one of the database file's tables, making the table if it's the first.
+ *
+ * The order is what keeps the file small. An answer's hourly rows are identical but for the
+ * picks, and side by side they compress to almost nothing: a full day is 16 MB this way, and
+ * 48 MB in the order it was fetched.
+ */
+export const appendSql = (table: "answer_all" | "question_all", urls: readonly string[]) => `\
+CREATE TABLE IF NOT EXISTS ${table} AS FROM ${readParquet(urls)} LIMIT 0;
+INSERT INTO ${table} FROM ${readParquet(urls)}
+ORDER BY dt, id, ${table === "answer_all" ? "answer, " : ""}"fetch";
+`;
+
+/** The rest of the database file: the same views as a live session, over its own tables. */
+export const fileViewsSql = `\
+CREATE VIEW question AS
+FROM question_all WHERE (dt, "fetch") IN (SELECT (dt, max("fetch")) FROM question_all GROUP BY dt);
+CREATE VIEW answer AS
+FROM answer_all WHERE (dt, "fetch") IN (SELECT (dt, max("fetch")) FROM answer_all GROUP BY dt);
+${JUDGE}
+CREATE VIEW judged_all AS
+FROM judge('answer_all');
+`;
