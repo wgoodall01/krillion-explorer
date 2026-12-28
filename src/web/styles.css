@@ -19,6 +19,40 @@
   --color-verdict-over: #f0705a;
   --color-verdict-under: #17a5b8;
   --color-verdict-right: #6d8aa3;
+
+  /* The loading krill. Everything moves in whole pixels, like the sprite it is. */
+  --animate-bob: bob 1.6s steps(1) infinite;
+  --animate-frame-a: frame 0.36s steps(1) infinite;
+  --animate-frame-b: frame 0.36s steps(1) infinite reverse;
+  --animate-bubble: bubble 2.4s steps(8) infinite;
+  --animate-bubble-late: bubble 3.2s steps(8) infinite;
+  @keyframes bob {
+    25%,
+    75% {
+      transform: translateY(-1px);
+    }
+    50% {
+      transform: translateY(-2px);
+    }
+  }
+  @keyframes frame {
+    0% {
+      opacity: 1;
+    }
+    50%,
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes bubble {
+    from {
+      opacity: 1;
+    }
+    to {
+      transform: translateY(-8px);
+      opacity: 0;
+    }
+  }
 }
 
 html {
@@ -33,6 +67,7 @@ html {
     scroll-behavior: auto;
   }
   * {
+    animation: none !important;
     transition: none !important;
   }
 }

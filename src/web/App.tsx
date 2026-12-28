@@ -12,6 +12,7 @@ import {
   VERDICT_NAMES,
 } from "./lib/format.ts";
 import { useParam } from "./lib/hooks.ts";
+import { Loader } from "./Loader.tsx";
 import { Advanced } from "./sections/Advanced.tsx";
 import { AnswerTable } from "./sections/AnswerTable.tsx";
 import { Changes } from "./sections/Changes.tsx";
@@ -40,7 +41,7 @@ export function App() {
   const [dt, setDt] = useParam("date");
   const [fetch, setFetch] = useParam("fetch");
 
-  if (snapshots.isPending) return <Notice>Starting DuckDB…</Notice>;
+  if (snapshots.isPending) return <Loader label="initializing..." />;
   if (snapshots.isError) {
     return <Notice>Couldn't load the list of snapshots. Reload to try again.</Notice>;
   }
@@ -86,7 +87,7 @@ function Day({ snapshot, first }: { snapshot: Snapshot; first: Snapshot }) {
   if (table.isError || questions.isError) {
     return <Notice>Couldn't load this snapshot. Reload to try again.</Notice>;
   }
-  if (!table.data || !questions.data) return <Notice>Loading the snapshot…</Notice>;
+  if (!table.data || !questions.data) return <Loader label="loading data..." />;
   return (
     <Report
       table={table.data}
@@ -137,7 +138,7 @@ function Report({
   );
   const deep = question ?? questions.find((x) => x.id === worst.data?.[0]?.id);
   const [total] = summary.data ?? [];
-  if (!total) return <Notice>Counting…</Notice>;
+  if (!total) return <Loader label="loading data..." />;
 
   return (
     <main
