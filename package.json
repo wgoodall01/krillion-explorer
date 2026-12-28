@@ -8,7 +8,7 @@
   ],
   "type": "module",
   "scripts": {
-    "dev": "cf dev",
+    "dev": "bun run --filter '@krillion/*' --parallel --elide-lines=0 dev",
     "build": "cf build",
     "deploy": "cf deploy",
     "types": "cf workers types",
@@ -19,9 +19,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.3",
-    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^24",
-    "@vitejs/plugin-react": "^6.4.0",
     "cf": "^1.4.0",
     "oxfmt": "^0.85.0",
     "oxlint": "^1.100.0",

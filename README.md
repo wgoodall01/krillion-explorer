@@ -11,8 +11,8 @@ It's one Cloudflare Worker:
 - **`pkg/web`** is the site. It runs DuckDB in the browser, and every chart is a SQL query over
   those Parquet files.
 
-`cloudflare.config.ts` at the root describes both. `vite.config.ts` and `index.html` are there with
-it because the Cloudflare plugin expects all three in one place.
+`cloudflare.config.ts` describes the whole thing, so it's at the root. The `vite.config.ts` beside
+it bundles the Worker; the site's own is in `pkg/web`.
 
 ## Develop
 
