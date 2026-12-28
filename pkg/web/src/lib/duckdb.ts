@@ -16,14 +16,6 @@ function connect(): Promise<AsyncDuckDBConnection> {
 }
 
 async function start(): Promise<AsyncDuckDBConnection> {
-  const db = await instantiate();
-  // Counts and sums come back as 64-bit integers, which would otherwise surface as BigInts.
-  await db.open({ query: { castBigIntToDouble: true, castDecimalToDouble: true } });
-  return db.connect();
-}
-
-/** A new DuckDB in a worker of its own, not yet opened. */
-export async function instantiate(): Promise<AsyncDuckDB> {
   const db = new AsyncDuckDB(new VoidLogger(), new Worker(workerUrl));
   const wasm = URL.createObjectURL(await fetchWasm());
   try {
@@ -31,7 +23,9 @@ export async function instantiate(): Promise<AsyncDuckDB> {
   } finally {
     URL.revokeObjectURL(wasm);
   }
-  return db;
+  // Counts and sums come back as 64-bit integers, which would otherwise surface as BigInts.
+  await db.open({ query: { castBigIntToDouble: true, castDecimalToDouble: true } });
+  return db.connect();
 }
 
 /** Shipped gzipped, to fit under Cloudflare's asset size limit. See `vite.config.ts`. */

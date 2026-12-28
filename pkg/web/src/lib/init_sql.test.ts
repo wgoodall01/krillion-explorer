@@ -7,7 +7,7 @@ import {
   VoidLogger,
 } from "@duckdb/duckdb-wasm/blocking";
 import { beforeAll, describe, expect, it } from "vitest";
-import { downloadSql, fileViewsSql, JUDGE } from "./init_sql.ts";
+import { downloadSql, JUDGE } from "./init_sql.ts";
 
 // The same engine the page runs, on in-memory tables.
 let conn: DuckDBConnection;
@@ -78,26 +78,6 @@ describe("judge", () => {
     expect(rows).toHaveLength(4);
     expect(rows).toMatchObject(rows.map(() => ({ verdict: "right" })));
   });
-});
-
-it("the database file's views show each day's latest fetch", () => {
-  conn.query(`
-    CREATE OR REPLACE TABLE question_all AS FROM (VALUES
-      ('2026-12-27', '23_50', 1), ('2026-12-28', '00_50', 1), ('2026-12-28', '01_50', 1)
-    ) v(dt, "fetch", id);
-    CREATE OR REPLACE TABLE answer_all AS
-      SELECT *, 'a' AS answer, 'rare' AS tier, 60 AS score, 1 AS players FROM question_all;
-    ${fileViewsSql}`);
-  for (const view of ["question", "answer"]) {
-    const rows = conn
-      .query(`SELECT dt || ' ' || "fetch" AS slot FROM ${view} ORDER BY slot`)
-      .toArray();
-    expect(rows.map((r: { slot: string }) => r.slot)).toEqual([
-      "2026-12-27 23_50",
-      "2026-12-28 01_50",
-    ]);
-  }
-  expect(conn.query("FROM judged_all").numRows).toBe(3);
 });
 
 it("the download points at the site it came from", () => {

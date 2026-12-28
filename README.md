@@ -83,13 +83,9 @@ extract/answer/dt=YYYY-MM-DD/fetch=HH_MM/answer.parquet
 `dt` and `fetch` are US Eastern, like the game. `question` is keyed by `(dt, id)`, and
 `answer.id` is the question's number. Files are never rewritten.
 
-To query it, use one of the two downloads at the bottom of the site. Both define `question` and
-`answer` (each day's latest fetch), `question_all` and `answer_all` (every fetch), and
-`judged_all`:
-
-- **`krillion.sql`** reads from the site as you query: `duckdb -init krillion.sql`.
-- **`krillion.duckdb`** has the data inside and works offline. The browser builds it, at about
-  15 MB per full day.
+To query it, download `krillion.sql` from the bottom of the site and run
+`duckdb -init krillion.sql`. It defines `question` and `answer` (each day's latest fetch),
+`question_all` and `answer_all` (every fetch), and `judged_all`:
 
 ```sql
 SELECT * FROM answer a JOIN question q ON (q.dt, q.id) = (a.dt, a.id);

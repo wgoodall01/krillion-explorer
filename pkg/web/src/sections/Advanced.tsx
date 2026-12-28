@@ -1,10 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
-import type { Snapshot } from "../lib/data.ts";
-import { downloadDatabase } from "../lib/database_file.ts";
 import { query } from "../lib/duckdb.ts";
-import { percent } from "../lib/format.ts";
 import { downloadSql } from "../lib/init_sql.ts";
 
 const LIMIT = 200;
@@ -12,9 +9,6 @@ const EXAMPLE = `SELECT q.text, a.answer, a.tier, a.players
 FROM answer a JOIN question q ON (q.dt, q.id) = (a.dt, a.id)
 WHERE a.tier = 'krillion'
 ORDER BY q.dt DESC, q.id`;
-
-const BUTTON =
-  "min-h-10 cursor-pointer rounded-md bg-ink px-4 font-semibold text-sea hover:bg-white disabled:cursor-default disabled:opacity-60";
 
 const VIEWS = [
   ["answer", "Every answer, from each day's latest fetch"],
@@ -24,26 +18,17 @@ const VIEWS = [
   ["judged_all", "answer_all, plus the tier each answer's picks earned"],
 ] as const;
 
-export function Advanced({ snapshots }: { snapshots: readonly Snapshot[] }) {
+export function Advanced() {
   return (
     <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[1fr_2fr]">
       <div>
         <h3 className="text-lg font-semibold">On your machine</h3>
         <p className="mt-2 text-muted">
-          A script that sets up these views in your own DuckDB. Data downloads as you query it. Run
-          it again to pick up new fetches.
+          This file sets up the same views in your own DuckDB. Data downloads as you query it.
         </p>
-        <DownloadScript />
-        <pre className="mt-3 overflow-x-auto rounded-md bg-raised p-3 text-sm">
+        <Download />
+        <pre className="mt-4 overflow-x-auto rounded-md bg-raised p-3 text-sm">
           duckdb -init krillion.sql
-        </pre>
-        <p className="mt-8 text-muted">
-          Or a database file with the data inside. It's put together in your browser and works
-          offline.
-        </p>
-        <DownloadDatabase snapshots={snapshots} />
-        <pre className="mt-3 overflow-x-auto rounded-md bg-raised p-3 text-sm">
-          duckdb krillion.duckdb
         </pre>
         <dl className="mt-6 text-sm">
           {VIEWS.map(([name, what]) => (
@@ -59,65 +44,19 @@ export function Advanced({ snapshots }: { snapshots: readonly Snapshot[] }) {
   );
 }
 
-function DownloadScript() {
+function Download() {
   // Never revoked: it's a few kilobytes, wanted for as long as the page is open.
   const [url] = useState(() =>
     URL.createObjectURL(new Blob([downloadSql(location.origin)], { type: "application/sql" })),
   );
   return (
-    <a href={url} download="krillion.sql" className={`mt-4 inline-flex items-center ${BUTTON}`}>
+    <a
+      href={url}
+      download="krillion.sql"
+      className="mt-4 inline-flex min-h-10 items-center rounded-md bg-ink px-4 font-semibold text-sea hover:bg-white"
+    >
       Download krillion.sql
     </a>
-  );
-}
-
-function DownloadDatabase({ snapshots }: { snapshots: readonly Snapshot[] }) {
-  const [days, setDays] = useState(Infinity);
-  const [progress, setProgress] = useState(0);
-  const recorded = new Set(snapshots.map((s) => s.dt)).size;
-  const build = useMutation({
-    mutationFn: () => {
-      setProgress(0);
-      return downloadDatabase(snapshots, days, setProgress);
-    },
-  });
-  const building = progress > 0 ? `Building, ${percent(progress)}` : "Building…";
-  const label = build.isPending ? building : "Download krillion.duckdb";
-  return (
-    <>
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          disabled={build.isPending}
-          onClick={() => build.mutate()}
-          className={BUTTON}
-        >
-          {label}
-        </button>
-        <select
-          aria-label="Days to include"
-          value={days}
-          disabled={build.isPending}
-          onChange={(e) => setDays(Number(e.target.value))}
-          className="rounded-md border border-line bg-raised px-3"
-        >
-          <option value={Infinity}>Every day</option>
-          {[30, 7, 1]
-            .filter((n) => n < recorded)
-            .map((n) => (
-              <option key={n} value={n}>
-                {n === 1 ? "Latest day" : `Last ${n} days`}
-              </option>
-            ))}
-        </select>
-      </div>
-      {build.isError && (
-        <p role="alert" className="mt-3 text-sm">
-          Couldn't build the file. {recorded > 1 && "Trying fewer days might help. "}
-          <span className="text-muted">{build.error.message}</span>
-        </p>
-      )}
-    </>
   );
 }
 

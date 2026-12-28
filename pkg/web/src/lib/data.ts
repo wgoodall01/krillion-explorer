@@ -2,7 +2,6 @@ import { partitionFor } from "@krillion/api/time";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { query, refresh } from "./duckdb.ts";
-import { readParquet } from "./init_sql.ts";
 
 /** One fetch of one day. */
 const Snapshot = z.object({
@@ -48,7 +47,7 @@ export function useJudged(snapshot: Snapshot) {
       const id = `${snapshot.dt}_${snapshot.fetch}`.replaceAll("-", "_");
       await query(
         z.unknown(),
-        `CREATE TABLE IF NOT EXISTS raw_${id} AS FROM ${readParquet([snapshot.answer])}`,
+        `CREATE TABLE IF NOT EXISTS raw_${id} AS FROM ${parquet(snapshot.answer)}`,
       );
       await query(
         z.unknown(),
@@ -61,6 +60,9 @@ export function useJudged(snapshot: Snapshot) {
     placeholderData: keepPreviousData,
   });
 }
+
+/** One file from the index, as something to select from. */
+export const parquet = (url: string) => `read_parquet('${url}', hive_partitioning = true)`;
 
 /** The date Krillion is on. */
 export const today = () => partitionFor(new Date()).dt;
