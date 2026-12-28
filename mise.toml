@@ -9,5 +9,6 @@ node = "24.22.1"
 duckdb = "1.5.2"
 
 [env]
-# `cf`, at the version package.json pins. See bin/cf.
-_.path = ["bin"]
+# Everything else is an npm package, at the version package.json pins: cf, vite, vitest,
+# drizzle-kit, oxlint, oxfmt, tsc. `bin` goes first, for its `cf` that works from the root.
+_.path = ["bin", "node_modules/.bin", "pkg/web/node_modules/.bin", "pkg/api/node_modules/.bin"]
