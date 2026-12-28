@@ -37,5 +37,12 @@ function duckdbWasm(): Plugin {
       });
       return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
     },
+    // Otherwise the browser only learns it needs this once the page's script has run.
+    transformIndexHtml(_html, { bundle }) {
+      const file = Object.keys(bundle ?? {}).find((name) => /duckdb-eh\.wasm.*\.gz$/.test(name));
+      if (!file) return [];
+      const attrs = { rel: "preload", as: "fetch", crossorigin: true, href: `/${file}` };
+      return [{ tag: "link", attrs, injectTo: "head" }];
+    },
   };
 }

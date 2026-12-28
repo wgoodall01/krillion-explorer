@@ -25,7 +25,11 @@ async function start(): Promise<AsyncDuckDBConnection> {
   }
   // Counts and sums come back as 64-bit integers, which would otherwise surface as BigInts.
   await db.open({ query: { castBigIntToDouble: true, castDecimalToDouble: true } });
-  return db.connect();
+  const conn = await db.connect();
+  // DuckDB loads its Parquet reader the first time it's needed. Get it from here instead of
+  // extensions.duckdb.org. DuckDB still checks its signature.
+  await conn.query(`SET custom_extension_repository = '${location.origin}/duckdb'`);
+  return conn;
 }
 
 /** Shipped gzipped, to fit under Cloudflare's asset size limit. See `vite.config.ts`. */

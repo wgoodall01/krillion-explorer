@@ -10,6 +10,13 @@
       content="How often Krillion's rarity tiers disagree with what players actually pick, refreshed hourly."
     />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <!-- DuckDB's Parquet reader, which it would only ask for once it's running. -->
+    <link
+      rel="preload"
+      as="fetch"
+      crossorigin
+      href="/duckdb/v1.5.4/wasm_eh/parquet.duckdb_extension.wasm"
+    />
     <title>Krillion Explorer</title>
   </head>
   <body>

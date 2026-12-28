@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import {
@@ -84,4 +85,13 @@ it("the download points at the site it came from", () => {
   expect(downloadSql("https://krillion.example")).toContain(
     "SET VARIABLE api = 'https://krillion.example/api';",
   );
+});
+
+// After upgrading duckdb-wasm, download the new version's file from
+// https://extensions.duckdb.org/<version>/wasm_eh/parquet.duckdb_extension.wasm
+it("ships the Parquet extension built for this version of DuckDB", () => {
+  const [row] = conn.query("SELECT version() AS version").toArray();
+  const path = `/duckdb/${row?.toJSON().version}/wasm_eh/parquet.duckdb_extension.wasm`;
+  expect(existsSync(`public${path}`)).toBe(true);
+  expect(readFileSync("index.html", "utf8")).toContain(path);
 });
