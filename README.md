@@ -14,7 +14,11 @@ It's one Cloudflare Worker:
 
 ## Develop
 
+Tools come from [mise](https://mise.jdx.dev): Bun, Node and the DuckDB CLI. It also puts the
+project's `cf` on your `PATH`.
+
 ```sh
+mise trust && mise install
 bun install
 cp .env.example pkg/web/.dev.vars   # then set ADMIN_TOKEN to anything
 bun run dev

@@ -17,10 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: jdx/mise-action@v5
         with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
+          install_args: bun node
       - run: bun install --frozen-lockfile
       - run: bun run types
       - run: bun run lint
@@ -29,10 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: jdx/mise-action@v5
         with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
+          install_args: bun node
       - run: bun install --frozen-lockfile
       - run: bun run test
 
@@ -40,10 +38,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: jdx/mise-action@v5
         with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
+          install_args: bun node
       - run: bun install --frozen-lockfile
       - run: bun run build
       # Needs no credentials. Catches what a build alone doesn't, like an oversized asset.

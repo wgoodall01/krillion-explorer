@@ -1,0 +1,13 @@
+# `mise trust && mise install`, then `bun install` for everything else.
+
+[tools]
+# Keep in step with `packageManager` in package.json, which is what Cloudflare's builds read.
+bun = "1.5.0"
+# The version Cloudflare's builds default to. `cf`, Vite and Vitest run on it.
+node = "24.22.1"
+# For querying the data: `duckdb -init krillion.sql`.
+duckdb = "1.5.2"
+
+[env]
+# Puts the project's own `cf` on the PATH, so it's never a global or a stale one.
+_.path = ["pkg/web/node_modules/.bin"]
