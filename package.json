@@ -1,0 +1,30 @@
+{
+  "name": "krillion-explorer",
+  "version": "0.0.0",
+  "private": true,
+  "workspaces": [
+    "pkg/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --cwd pkg/web dev",
+    "build": "bun run --cwd pkg/web build",
+    "deploy": "bun run --cwd pkg/web deploy",
+    "types": "bun run --cwd pkg/web types",
+    "lint": "oxfmt --check && oxlint --type-aware --type-check",
+    "fmt": "oxfmt && oxlint --fix",
+    "test": "bun run --filter '@krillion/*' test",
+    "db:generate": "bun run --filter '@krillion/api' db:generate"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "typescript": "^7.1.2"
+  },
+  "packageManager": "bun@1.5.0",
+  "trustedDependencies": [
+    "esbuild",
+    "workerd"
+  ]
+}

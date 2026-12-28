@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "import", "react", "unicorn"],
+  "categories": { "correctness": "error", "suspicious": "warn", "perf": "warn" },
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "react/react-in-jsx-scope": "off",
+    "no-underscore-dangle": "off",
+    "import/no-unassigned-import": ["warn", { "allow": ["**/*.css", "@fontsource*/**"] }]
+  },
+  "overrides": [{ "files": ["**/test/**"], "rules": { "no-await-in-loop": "off" } }],
+  "ignorePatterns": ["**/.cloudflare/**", "**/migrations/**", "scratch/**"]
+}

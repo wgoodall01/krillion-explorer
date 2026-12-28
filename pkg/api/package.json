@@ -1,0 +1,27 @@
+{
+  "name": "@krillion/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*.schema": "./src/*.schema.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "hono": "^5.0.6",
+    "hyparquet-writer": "^0.18.12",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@types/node": "^24",
+    "drizzle-kit": "^0.31.11",
+    "hyparquet": "^1.35.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

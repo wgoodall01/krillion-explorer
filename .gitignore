@@ -1,0 +1,17 @@
+node_modules
+.cloudflare
+.wrangler
+dist
+.DS_Store
+*.log
+*.tsbuildinfo
+
+# Secrets
+.env
+.env.*
+!.env.example
+.dev.vars*
+
+# Local exploration: captures, spikes and one-off analysis. HAR files hold player ids.
+scratch
+*.har
