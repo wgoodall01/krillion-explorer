@@ -1,4 +1,4 @@
-import { Tier } from "@krillion/api/tables.schema";
+import { Tier } from "../../api/tables.schema.ts";
 import { z } from "zod";
 import { type Snapshot, useJudged, useRows } from "../lib/data.ts";
 import { compact, full, TIER_NAMES, timeLabel } from "../lib/format.ts";

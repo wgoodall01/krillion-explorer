@@ -1,4 +1,4 @@
-import { partitionFor } from "@krillion/api/time";
+import { partitionFor } from "../../api/time.ts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { query, refresh } from "./duckdb.ts";

@@ -1,4 +1,4 @@
-import { Tier } from "@krillion/api/tables.schema";
+import { Tier } from "../../api/tables.schema.ts";
 import { z } from "zod";
 
 /** What Krillion pays for each tier. */

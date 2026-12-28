@@ -4,57 +4,36 @@
   "workspaces": {
     "": {
       "name": "krillion-explorer",
-      "devDependencies": {
-        "@types/node": "^24",
-        "cf": "^1.4.0",
-        "oxfmt": "^0.85.0",
-        "oxlint": "^1.100.0",
-        "oxlint-tsgolint": "^7.1.2000",
-        "typescript": "^7.1.2",
-        "vite": "^8.4.6",
-      },
-    },
-    "pkg/api": {
-      "name": "@krillion/api",
-      "version": "0.0.0",
-      "dependencies": {
-        "drizzle-orm": "^0.45.4",
-        "hono": "^5.0.6",
-        "hyparquet-writer": "^0.18.12",
-        "zod": "^4.6.7",
-      },
-      "devDependencies": {
-        "@cloudflare/vite-plugin": "^2.2.3",
-        "@cloudflare/vitest-plugin": "^1.13.2",
-        "@types/node": "^24",
-        "drizzle-kit": "^0.31.11",
-        "hyparquet": "^1.35.3",
-        "vite": "^8.4.6",
-        "vitest": "^5.1.2",
-      },
-    },
-    "pkg/web": {
-      "name": "@krillion/web",
-      "version": "0.0.0",
       "dependencies": {
         "@duckdb/duckdb-wasm": "^1.33.1-dev57.0",
         "@fontsource-variable/ibm-plex-sans": "^5.2.8",
         "@fontsource/vt323": "^5.2.7",
-        "@krillion/api": "workspace:*",
         "@tanstack/react-query": "^5.109.0",
         "d3-scale": "^4.0.3",
+        "drizzle-orm": "^0.45.4",
+        "hono": "^5.0.6",
+        "hyparquet-writer": "^0.18.12",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "tailwindcss": "^4.3.5",
         "zod": "^4.6.7",
       },
       "devDependencies": {
+        "@cloudflare/vite-plugin": "^2.2.3",
+        "@cloudflare/vitest-plugin": "^1.13.2",
         "@tailwindcss/vite": "^4.3.5",
         "@types/d3-scale": "^4.0.9",
-        "@types/node": "24",
+        "@types/node": "^24",
         "@types/react": "^19",
         "@types/react-dom": "^19",
         "@vitejs/plugin-react": "^6.4.0",
+        "cf": "^1.4.0",
+        "drizzle-kit": "^0.31.11",
+        "hyparquet": "^1.35.3",
+        "oxfmt": "^0.85.0",
+        "oxlint": "^1.100.0",
+        "oxlint-tsgolint": "^7.1.2000",
+        "typescript": "^7.1.2",
         "vite": "^8.4.6",
         "vitest": "^5.1.2",
       },
@@ -220,10 +199,6 @@
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.6.0", "", {}, "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="],
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
-
-    "@krillion/api": ["@krillion/api@workspace:pkg/api"],
-
-    "@krillion/web": ["@krillion/web@workspace:pkg/web"],
 
     "@oxc-project/types": ["@oxc-project/types@0.164.0", "", {}, "sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g=="],
 

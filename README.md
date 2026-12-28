@@ -6,13 +6,12 @@ many people picked it, and shows how often the tiers and the picks disagree.
 
 It's one Cloudflare Worker:
 
-- **`pkg/api`** is the Worker. A cron trigger wakes a Durable Object at 50 past every hour. It
+- **`src/api`** is the Worker. A cron trigger wakes a Durable Object at 50 past every hour. It
   reads krillion.io, writes two Parquet files to R2 and lists them in D1.
-- **`pkg/web`** is the site. It runs DuckDB in the browser, and every chart is a SQL query over
+- **`src/web`** is the site. It runs DuckDB in the browser, and every chart is a SQL query over
   those Parquet files.
 
-`cloudflare.config.ts` describes the whole thing, so it's at the root. Each package has its own
-`vite.config.ts`. The one at the root only points `cf` to the Worker's.
+`cloudflare.config.ts` describes the deployment, and one Vite build makes both halves of it.
 
 ## Develop
 
@@ -35,7 +34,7 @@ curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:5173/api/a
 
 `bun run types` regenerates `Env` from the config; run it before `bun run lint` in a fresh
 checkout. `bun run test` and `bun run fmt` do what they say. After editing
-`pkg/api/src/db/schema.ts`, run `bun run db:generate` and commit the migration.
+`src/api/db/schema.ts`, run `bun run db:generate` and commit the migration.
 
 ## Deploy
 

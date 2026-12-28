@@ -1,4 +1,4 @@
-import type { QuestionRow } from "@krillion/api/tables.schema";
+import type { QuestionRow } from "../../api/tables.schema.ts";
 import { useRows } from "../lib/data.ts";
 import { full, ordinal } from "../lib/format.ts";
 import { Judged } from "../lib/tiers.ts";

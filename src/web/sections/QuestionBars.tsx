@@ -1,4 +1,4 @@
-import type { QuestionRow } from "@krillion/api/tables.schema";
+import type { QuestionRow } from "../../api/tables.schema.ts";
 import { z } from "zod";
 import { useRows } from "../lib/data.ts";
 import { compact, percent, VERDICT_COLORS, VERDICT_NAMES } from "../lib/format.ts";

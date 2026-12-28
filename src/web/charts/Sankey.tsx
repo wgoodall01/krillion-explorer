@@ -1,4 +1,4 @@
-import { Tier, TIERS } from "@krillion/api/tables.schema";
+import { Tier, TIERS } from "../../api/tables.schema.ts";
 import { useState } from "react";
 import { z } from "zod";
 import { useRows } from "../lib/data.ts";

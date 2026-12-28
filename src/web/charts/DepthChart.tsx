@@ -1,4 +1,4 @@
-import { TIERS } from "@krillion/api/tables.schema";
+import { TIERS } from "../../api/tables.schema.ts";
 import { scaleLinear } from "d3-scale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRows } from "../lib/data.ts";

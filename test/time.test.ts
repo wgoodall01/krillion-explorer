@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstFreeSlot, partitionFor } from "../src/time.ts";
+import { firstFreeSlot, partitionFor } from "../src/api/time.ts";
 
 describe("partitionFor", () => {
   it.each([

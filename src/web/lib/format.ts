@@ -1,4 +1,4 @@
-import type { Tier } from "@krillion/api/tables.schema";
+import type { Tier } from "../../api/tables.schema.ts";
 import type { Verdict } from "./tiers.ts";
 
 export const TIER_NAMES: Record<Tier, string> = {

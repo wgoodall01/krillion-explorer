@@ -1,4 +1,4 @@
-import { type QuestionRow, Tier } from "@krillion/api/tables.schema";
+import { type QuestionRow, Tier } from "../../api/tables.schema.ts";
 import { useDeferredValue, useState } from "react";
 import { z } from "zod";
 import { useRows } from "../lib/data.ts";

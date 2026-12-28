@@ -3,8 +3,8 @@ import { reset, runDurableObjectAlarm, runInDurableObject } from "cloudflare:tes
 import { env, exports } from "cloudflare:workers";
 import { parquetReadObjects } from "hyparquet";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { migrate } from "../src/db/client.ts";
-import { partitionFor } from "../src/time.ts";
+import { migrate } from "../src/api/db/client.ts";
+import { partitionFor } from "../src/api/time.ts";
 import { fakeKrillion } from "./fake_krillion.ts";
 
 /** Native zstd: `hyparquet-compressors` compiles WASM on import, which workerd forbids. */

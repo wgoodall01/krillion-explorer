@@ -3,7 +3,7 @@ import * as schema from "./schema.ts";
 
 /** Migrations ship inside the Worker, so deploying it is all it takes to deploy them. */
 const MIGRATIONS = Object.entries(
-  import.meta.glob<string>("../../migrations/*.sql", {
+  import.meta.glob<string>("../migrations/*.sql", {
     query: "?raw",
     import: "default",
     eager: true,
