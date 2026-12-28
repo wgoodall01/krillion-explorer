@@ -45,20 +45,17 @@ bun run deploy --secrets-file .env.production.secrets
 ```
 
 That builds, creates the R2 bucket and D1 database if they don't exist, and uploads the Worker
-and its secret. The Worker migrates its own database on first use. After that, `bun run deploy`
-is enough.
+and its secret. The Worker migrates its own database on first use.
 
-To deploy on push, connect the repository under the Worker's **Settings > Builds**. These can't
-be set from `cloudflare.config.ts`:
+After that, pushing to `main` deploys it, through Workers Builds. `cloudflare.config.ts` can't hold
+those settings, so they live on the Worker: `bun run build`, then `bun run deploy --prebuilt`, with
+a build token that can edit D1. To see or change them:
 
-| Setting                            | Value                           |
-| ---------------------------------- | ------------------------------- |
-| Root directory                     | `/`                             |
-| Build command                      | `bun run build`                 |
-| Deploy command                     | `bun run deploy --prebuilt`     |
-| Builds for non-production branches | Off                             |
-| Build variable `CF_SEND_TELEMETRY` | `false`                         |
-| API token                          | The generated one, plus D1 Edit |
+```sh
+tag=$(cf workers list | jq -r '.[] | select(.name == "krillion-explorer").id')
+cf builds workers get $tag      # `edit` changes them
+cf builds list --worker $tag    # then `cf builds logs <build_uuid>`
+```
 
 ## Fetch by hand
 
