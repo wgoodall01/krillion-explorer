@@ -9,5 +9,5 @@ node = "24.22.1"
 duckdb = "1.5.2"
 
 [env]
-# Puts the project's own `cf` on the PATH, so it's never a global or a stale one.
-_.path = ["pkg/web/node_modules/.bin"]
+# `cf`, at the version package.json pins. See bin/cf.
+_.path = ["bin"]

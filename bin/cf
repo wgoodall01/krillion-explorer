@@ -1,0 +1,15 @@
+#!/bin/sh
+# The project's own `cf`, runnable from the repository root. mise puts this on the PATH.
+#
+# cf refuses to run at the root of a workspace, so from there this runs it in pkg/web, where
+# cloudflare.config.ts is. Paths in arguments are then relative to pkg/web too.
+root=$(cd "$(dirname "$0")/.." && pwd -P)
+cf="$root/pkg/web/node_modules/.bin/cf"
+if [ ! -x "$cf" ]; then
+  echo "cf isn't installed yet. Run: bun install" >&2
+  exit 1
+fi
+if [ "$(pwd -P)" = "$root" ]; then
+  cd "$root/pkg/web" || exit 1
+fi
+exec "$cf" "$@"
