@@ -9,8 +9,10 @@ It's one Cloudflare Worker:
 - **`pkg/api`** is the Worker. A cron trigger wakes a Durable Object at 50 past every hour. It
   reads krillion.io, writes two Parquet files to R2 and lists them in D1.
 - **`pkg/web`** is the site. It runs DuckDB in the browser, and every chart is a SQL query over
-  those Parquet files. `cloudflare.config.ts` and `vite.config.ts` live here because `cf` runs
-  from the package that owns the front end.
+  those Parquet files.
+
+`cloudflare.config.ts` at the root describes both. `vite.config.ts` and `index.html` are there with
+it because the Cloudflare plugin expects all three in one place.
 
 ## Develop
 
@@ -20,7 +22,7 @@ project's own `cf`, `vite`, `vitest`, `drizzle-kit`, `oxlint`, `oxfmt` and `tsc`
 ```sh
 mise trust && mise install
 bun install
-cp .env.example pkg/web/.dev.vars   # then set ADMIN_TOKEN to anything
+cp .env.example .dev.vars   # then set ADMIN_TOKEN to anything
 bun run dev
 ```
 
@@ -37,7 +39,7 @@ checkout. `bun run test` and `bun run fmt` do what they say. After editing
 
 ## Deploy
 
-The first time, with a random `ADMIN_TOKEN=…` in `pkg/web/.env.production.secrets` (gitignored):
+The first time, with a random `ADMIN_TOKEN=…` in `.env.production.secrets` (gitignored):
 
 ```sh
 bun run deploy --secrets-file .env.production.secrets

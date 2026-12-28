@@ -6,7 +6,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [
     cloudflareTest({
-      config: "../web/cloudflare.config.ts",
+      config: "../../cloudflare.config.ts",
       miniflare: { bindings: { ADMIN_TOKEN: "test-token" } },
     }),
   ],
