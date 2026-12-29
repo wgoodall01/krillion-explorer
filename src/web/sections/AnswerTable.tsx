@@ -2,8 +2,9 @@ import { type QuestionRow, Tier } from "../../api/tables.schema.ts";
 import { useDeferredValue, useState } from "react";
 import { z } from "zod";
 import { useRows } from "../lib/data.ts";
-import { full, signed } from "../lib/format.ts";
+import { finePercent, full, signed } from "../lib/format.ts";
 import { Judged } from "../lib/tiers.ts";
+import { Select } from "../Select.tsx";
 import { TierLabel } from "../TierLabel.tsx";
 
 const PAGE = 50;
@@ -13,17 +14,23 @@ const Row = Judged.extend({ total: z.number() });
 export function AnswerTable({
   source,
   questions,
+  selected,
   flow,
   onClearFlow,
 }: {
   source: string;
   questions: readonly Pick<QuestionRow, "id" | "text" | "answers" | "players">[];
+  /** The question the rest of the page is about, which the dropdown starts from. */
+  selected: number | null;
   /** `from.to`, set by selecting a ribbon in the Sankey. */
   flow: string | null;
   onClearFlow: () => void;
 }) {
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  // The dropdown's choice lasts until the page moves to another question.
+  const [choice, setChoice] = useState({ page: selected, id: selected });
+  const id = choice.page === selected ? choice.id : selected;
   const needle = useDeferredValue(search.trim().toLowerCase());
   const [from, to] = (flow ?? "").split(".").map((t) => Tier.safeParse(t).data);
 
@@ -31,7 +38,7 @@ export function AnswerTable({
   const result = useRows(
     Row,
     `SELECT *, count(*) OVER () AS total FROM ${source}
-     WHERE contains(lower(answer), ?)
+     WHERE contains(lower(answer), ?) ${id === null ? "" : `AND id = ${id}`}
        ${from ? `AND tier = '${from}'` : ""} ${to ? `AND earned = '${to}'` : ""}
      ORDER BY players DESC, answer LIMIT ${limit}`,
     [needle],
@@ -53,6 +60,18 @@ export function AnswerTable({
             setLimit(PAGE);
           }}
           className="w-full rounded-md border border-line bg-raised px-3 placeholder:text-muted sm:w-72"
+        />
+        <Select
+          label="Question"
+          value={id === null ? "" : String(id)}
+          onChange={(value) => {
+            setChoice({ page: selected, id: value === "" ? null : Number(value) });
+            setLimit(PAGE);
+          }}
+          options={[
+            ["", "All seven questions"],
+            ...questions.map((q): [string, string] => [String(q.id), `${q.id}. ${q.text}`]),
+          ]}
         />
         {from && to && (
           <button
@@ -85,30 +104,35 @@ export function AnswerTable({
               <th>Players say</th>
               <th className="text-right">Off by</th>
               <th className="text-right">Picks</th>
+              <th className="text-right">% picked</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((a) => (
-              <tr
-                key={`${a.id} ${a.answer}`}
-                className="border-t border-line align-baseline [&>td]:py-2.5 [&>td]:pr-4"
-              >
-                <td>
-                  {a.answer}
-                  <span className="block text-sm text-muted">
-                    {questions.find((q) => q.id === a.id)?.text}
-                  </span>
-                </td>
-                <td>
-                  <TierLabel tier={a.tier} />
-                </td>
-                <td>
-                  <TierLabel tier={a.earned} />
-                </td>
-                <td className="text-right whitespace-nowrap tabular-nums">{signed(a.bonus)}</td>
-                <td className="text-right tabular-nums">{full(a.players)}</td>
-              </tr>
-            ))}
+            {rows.map((a) => {
+              const question = questions.find((q) => q.id === a.id);
+              return (
+                <tr
+                  key={`${a.id} ${a.answer}`}
+                  className="border-t border-line align-baseline [&>td]:py-2.5 [&>td]:pr-4"
+                >
+                  <td>
+                    {a.answer}
+                    <span className="block text-sm text-muted">{question?.text}</span>
+                  </td>
+                  <td>
+                    <TierLabel tier={a.tier} />
+                  </td>
+                  <td>
+                    <TierLabel tier={a.earned} />
+                  </td>
+                  <td className="text-right whitespace-nowrap tabular-nums">{signed(a.bonus)}</td>
+                  <td className="text-right tabular-nums">{full(a.players)}</td>
+                  <td className="text-right tabular-nums">
+                    {question && finePercent(a.players / question.players)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

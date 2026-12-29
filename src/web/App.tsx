@@ -16,6 +16,7 @@ import { QuestionBars } from "./sections/QuestionBars.tsx";
 import { QuestionCards } from "./sections/QuestionCards.tsx";
 import { Robberies } from "./sections/Robberies.tsx";
 import { Section } from "./Section.tsx";
+import { Select } from "./Select.tsx";
 import { TierLabel } from "./TierLabel.tsx";
 
 const Question = z.object({
@@ -226,8 +227,9 @@ function Report({
 
       <Section title="Every answer" id="answers">
         <AnswerTable
-          source={source}
+          source={table}
           questions={questions}
+          selected={question?.id ?? null}
           flow={flow}
           onClearFlow={() => setFlow(null)}
         />
@@ -264,35 +266,6 @@ function FlowChip({ flow, onClear }: { flow: string; onClear: () => void }) {
       <TierLabel tier={from} /> to <TierLabel tier={to} /> <span aria-hidden>×</span>
       <span className="sr-only">, show every answer</span>
     </button>
-  );
-}
-
-function Select({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: [value: string, label: string][];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="flex max-w-full min-w-0 items-center gap-2 text-sm text-muted">
-      <span className="shrink-0">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="min-w-0 rounded-md border border-line bg-raised px-3 text-base text-ink"
-      >
-        {options.map(([v, text]) => (
-          <option key={v} value={v}>
-            {text}
-          </option>
-        ))}
-      </select>
-    </label>
   );
 }
 

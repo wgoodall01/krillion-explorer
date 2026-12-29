@@ -57,6 +57,14 @@ export function percent(share: number): string {
   return `${p < 10 && p > 0 ? p.toFixed(1) : Math.round(p)}%`;
 }
 
+/** Two significant figures, for shares too small for `percent`. */
+export function finePercent(share: number): string {
+  const p = share * 100;
+  if (p === 0) return "0%";
+  if (p < 0.0001) return "<0.0001%";
+  return `${p >= 10 ? Math.round(p) : p.toPrecision(2)}%`;
+}
+
 export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 
 /** `2026-12-28` as "Mon, Dec 28". Noon, so no time zone can move it to another day. */
