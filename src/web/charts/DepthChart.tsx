@@ -2,14 +2,18 @@ import { TIERS } from "../../api/tables.schema.ts";
 import { scaleLinear } from "d3-scale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Answers, useAnswers } from "../lib/data.ts";
-import { compact, full, signed, TIER_COLORS, TIER_ICONS, TIER_NAMES } from "../lib/format.ts";
+import { compact, full, signed, TIER_COLORS, TIER_ICONS } from "../lib/format.ts";
 import { useWidth } from "../lib/hooks.ts";
 import { TierLabel } from "../TierLabel.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 
 const HEIGHT = 640;
-const TOP = 64;
+/** Room for the axis, which stays put when the plot scrolls. */
 const LEFT = 48;
+/** Between questions, in pixels. */
+const GAP = 16;
+/** The narrowest a tier can get before the plot scrolls instead. */
+const MIN_STRIP = 16;
 /** How close the pointer has to be to a dot, in pixels. */
 const REACH = 24;
 /**
@@ -23,10 +27,10 @@ const KRILLION = TIERS.indexOf("krillion");
 const depth = (players: number) => (players === 0 ? -0.5 : Math.log10(players));
 
 /**
- * Answers, sunk to the depth their picks put them at. Columns are Krillion's tiers, with a
- * strip in each for every question, and a dot's colour is the tier its picks earned. The lit box
- * in a strip is where that tier belongs if it follows the question's picks, so every dot outside
- * its strip's box is in the wrong tier. The rarest answers are the exception: see `RAREST`.
+ * Answers, sunk to the depth their picks put them at. Each question has a strip for every one of
+ * Krillion's tiers, and a dot's colour is the tier its picks earned. The lit box in a strip is
+ * where that tier belongs if it follows the question's picks, so every dot outside its strip's
+ * box is in the wrong tier. The rarest answers are the exception: see `RAREST`.
  */
 export function DepthChart({
   source,
@@ -42,57 +46,70 @@ export function DepthChart({
   const [box, width] = useWidth<HTMLDivElement>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const plot = useMemo(
-    () => (answers && width > 0 ? layout(answers, width, flow) : null),
+    () => (answers && width > LEFT ? layout(answers, width - LEFT, flow) : null),
     [answers, width, flow],
   );
-  const [hover, setHover] = useState<{ plot: Plot; dot: number } | null>(null);
+  const [hover, setHover] = useState<{ plot: Plot; dot: number; scrolled: number } | null>(null);
 
   useEffect(() => {
-    if (canvas.current && plot) draw(canvas.current, plot, width);
-  }, [plot, width]);
+    if (canvas.current && plot) draw(canvas.current, plot);
+  }, [plot]);
 
   // A dot's number only means something in the plot it came from.
-  const dot = hover && hover.plot === plot ? hover.dot : null;
+  const at = hover && hover.plot === plot ? hover : null;
 
   return (
-    <div
-      ref={box}
-      className="relative"
-      style={{ height: HEIGHT }}
-      onPointerLeave={() => setHover(null)}
-      onPointerMove={(e) => {
-        if (!plot) return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        const near = nearest(plot, e.clientX - rect.left, e.clientY - rect.top);
-        setHover(near === null ? null : { plot, dot: near });
-      }}
-    >
-      {plot && <Backdrop plot={plot} width={width} />}
-      <canvas
-        ref={canvas}
-        className="absolute inset-0"
-        style={{ width, height: HEIGHT }}
-        role="img"
-        aria-label="Each answer's picks by tier. The same numbers are in the table below."
-      />
-      {plot && dot !== null && (
-        <>
-          <span
-            className="pointer-events-none absolute size-4 -translate-1/2 rounded-full border-2 border-ink"
-            style={{ left: plot.x[dot], top: plot.y[dot] }}
+    <div ref={box} className="relative" style={{ minHeight: HEIGHT }}>
+      {plot && <Axis plot={plot} />}
+      {/* On a phone, all seven questions are wider than the screen. */}
+      <div
+        className="overflow-x-auto overflow-y-hidden"
+        style={{ marginLeft: LEFT }}
+        onScroll={() => setHover(null)}
+      >
+        <div
+          className="relative"
+          style={{ width: plot?.width, height: HEIGHT }}
+          onPointerLeave={() => setHover(null)}
+          onPointerMove={(e) => {
+            if (!plot) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const dot = nearest(plot, e.clientX - rect.left, e.clientY - rect.top);
+            const scrolled = e.currentTarget.parentElement?.scrollLeft ?? 0;
+            setHover(dot === null ? null : { plot, dot, scrolled });
+          }}
+        >
+          {plot && <Backdrop plot={plot} questions={questions} />}
+          <canvas
+            ref={canvas}
+            className="absolute inset-0"
+            style={{ width: plot?.width, height: HEIGHT }}
+            role="img"
+            aria-label="Each answer's picks, by question and tier. The same numbers are in the table below."
           />
-          <Tooltip at={{ x: plot.x[dot] ?? 0, y: plot.y[dot] ?? 0 }} width={width}>
-            <Details
-              answers={plot.answers}
-              dot={dot}
-              question={
-                plot.lanes.length > 1
-                  ? questions.find((q) => q.id === plot.answers.id[dot])
-                  : undefined
-              }
+          {at && (
+            <span
+              className="pointer-events-none absolute size-4 -translate-1/2 rounded-full border-2 border-ink"
+              style={{ left: at.plot.x[at.dot], top: at.plot.y[at.dot] }}
             />
-          </Tooltip>
-        </>
+          )}
+        </div>
+      </div>
+      {at && (
+        <Tooltip
+          at={{ x: LEFT + (at.plot.x[at.dot] ?? 0) - at.scrolled, y: at.plot.y[at.dot] ?? 0 }}
+          width={width}
+        >
+          <Details
+            answers={at.plot.answers}
+            dot={at.dot}
+            question={
+              at.plot.ids.length > 1
+                ? questions.find((q) => q.id === at.plot.answers.id[at.dot])
+                : undefined
+            }
+          />
+        </Tooltip>
       )}
     </div>
   );
@@ -100,50 +117,59 @@ export function DepthChart({
 
 type Plot = ReturnType<typeof layout>;
 
-function layout(answers: Answers, width: number, flow: string | null) {
+function layout(answers: Answers, room: number, flow: string | null) {
   const { id, tier, earned, players, across, lift, length } = answers;
   const tiers = TIERS.map((_, t) => t).filter((t) => tier.includes(t));
-  const lanes = [...new Set(id)].toSorted((a, b) => a - b);
-  const bottom = HEIGHT - (lanes.length > 1 ? 24 : 14);
+  const ids = [...new Set(id)].toSorted((a, b) => a - b);
+  const many = ids.length > 1;
+
+  const group = Math.max(room / (ids.length || 1), many ? tiers.length * MIN_STRIP + GAP : 0);
+  const gap = many ? GAP : 0;
+  const strip = (group - gap) / (tiers.length || 1);
+  /** `t` counts strips from the left of the question, and can fall partway across one. */
+  const left = (t: number, l: number) => l * group + gap / 2 + t * strip;
+  const width = group * ids.length;
+
+  // Above the plot: the question, if there's more than one, then a row of tier icons.
+  const icon = Math.min(32, strip * 0.85);
+  const wordy = group >= 120;
+  const header = many ? (wordy ? 72 : 24) : 0;
+  const top = header + 40;
+  const bottom = HEIGHT - 14;
 
   const most = players.reduce((a, b) => Math.max(a, b), 1);
   const least = players.reduce((a, b) => Math.min(a, b), most);
   const scale = scaleLinear()
     .domain([depth(most) + 0.15, depth(least) - (least === 0 ? 0.05 : 0.2)])
-    .range([TOP, bottom]);
-
-  const column = (width - LEFT) / (tiers.length || 1);
-  const gap = lanes.length > 1 ? Math.min(12, column * 0.1) : 0;
-  const lane = (column - gap) / (lanes.length || 1);
-  const left = (t: number, l: number) => LEFT + t * column + gap / 2 + l * lane;
+    .range([top, bottom]);
 
   // Dots are drawn a cell at a time: one tier's, that earned another, for one question. The
   // misplaced are drawn last, because they're the point and they're outnumbered.
-  const cells = 2 * tiers.length ** 2 * lanes.length;
+  const cells = 2 * tiers.length ** 2 * ids.length;
   const starts = new Uint32Array(cells + 1);
   const cell = new Uint16Array(length);
   const x = new Float32Array(length);
   const y = new Float32Array(length);
   const lit = new Uint8Array(length);
   // Where each colour's answers start and stop, for each question.
-  const tops = new Float32Array(tiers.length * lanes.length).fill(Infinity);
-  const bottoms = new Float32Array(tiers.length * lanes.length).fill(-Infinity);
+  const tops = new Float32Array(tiers.length * ids.length).fill(Infinity);
+  const bottoms = new Float32Array(tiers.length * ids.length).fill(-Infinity);
 
   for (let i = 0; i < length; i++) {
     const t = tiers.indexOf(tier[i] ?? 0);
     const e = tiers.indexOf((players[i] ?? 0) <= RAREST ? KRILLION : (earned[i] ?? 0));
-    const l = lanes.indexOf(id[i] ?? 0);
+    const l = ids.indexOf(id[i] ?? 0);
     const at = scale(depth(players[i] ?? 0));
     const zone = l * tiers.length + e;
     tops[zone] = Math.min(tops[zone] ?? Infinity, at);
     bottoms[zone] = Math.max(bottoms[zone] ?? -Infinity, at);
 
-    x[i] = left(t, 0.08 + l + 0.84 * (across[i] ?? 0));
+    x[i] = left(t + 0.08 + 0.84 * (across[i] ?? 0), l);
     // Unpicked answers would be one flat line, so they get a little height.
     y[i] = at - (players[i] === 0 ? 3 + 11 * (lift[i] ?? 0) : 0);
     lit[i] = flow === null || flow === `${TIERS[tier[i] ?? 0]}.${TIERS[earned[i] ?? 0]}` ? 1 : 0;
 
-    const c = (((t === e ? 0 : tiers.length) + e) * tiers.length + t) * lanes.length + l;
+    const c = (((t === e ? 0 : tiers.length) + e) * tiers.length + t) * ids.length + l;
     cell[i] = c;
     starts[c + 1] = (starts[c + 1] ?? 0) + 1;
   }
@@ -157,7 +183,7 @@ function layout(answers: Answers, width: number, flow: string | null) {
     next[c] = place + 1;
   }
 
-  const zones = lanes.flatMap((question, l) => {
+  const zones = ids.flatMap((question, l) => {
     const runs = tiers
       .map((t, i) => ({
         key: `${question}.${t}`,
@@ -173,7 +199,7 @@ function layout(answers: Answers, width: number, flow: string | null) {
       const below = runs[i + 1];
       if (below) run.bottom = below.top = (run.bottom + below.top) / 2;
       else run.bottom = bottom;
-      if (i === 0) run.top = TOP;
+      if (i === 0) run.top = top;
     }
     // Any of the rarest could have been the Krillion, but only one can be, so the tier above is
     // right for them too.
@@ -185,12 +211,17 @@ function layout(answers: Answers, width: number, flow: string | null) {
   return {
     answers,
     tiers,
-    lanes,
+    ids,
     scale,
+    top,
     bottom,
-    column,
-    lane,
+    width,
+    group,
+    strip,
     left,
+    icon,
+    header,
+    wordy,
     zones,
     x,
     y,
@@ -201,15 +232,15 @@ function layout(answers: Answers, width: number, flow: string | null) {
   };
 }
 
-function draw(canvas: HTMLCanvasElement, plot: Plot, width: number) {
+function draw(canvas: HTMLCanvasElement, plot: Plot) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+  const { tiers, ids, width, strip, starts, order, x, y, lit, flow } = plot;
   canvas.width = width * devicePixelRatio;
   canvas.height = HEIGHT * devicePixelRatio;
   ctx.scale(devicePixelRatio, devicePixelRatio);
   const style = getComputedStyle(canvas);
-  const { tiers, lanes, lane, starts, order, x, y, lit, flow } = plot;
-  const many = lanes.length > 1;
+  const many = ids.length > 1;
 
   // With some dots picked out, the rest are drawn first and left faint.
   for (const pass of flow === null ? [1] : [0, 1]) {
@@ -217,8 +248,8 @@ function draw(canvas: HTMLCanvasElement, plot: Plot, width: number) {
       const from = starts[c] ?? 0;
       const to = starts[c + 1] ?? 0;
       if (from === to) continue;
-      const earned = tiers[Math.floor(c / (tiers.length * lanes.length)) % tiers.length] ?? 0;
-      const tier = TIERS[tiers[Math.floor(c / lanes.length) % tiers.length] ?? 0];
+      const earned = tiers[Math.floor(c / (tiers.length * ids.length)) % tiers.length] ?? 0;
+      const tier = TIERS[tiers[Math.floor(c / ids.length) % tiers.length] ?? 0];
       ctx.fillStyle = style.getPropertyValue(`--color-tier-${TIERS[earned]}`);
       const dense = to - from > 3000;
       // Fainter and smaller the more there are, so 60,000 dots read as density, not a slab.
@@ -226,7 +257,7 @@ function draw(canvas: HTMLCanvasElement, plot: Plot, width: number) {
       ctx.globalAlpha = alpha;
       const radius =
         tier === "krillion"
-          ? Math.min(6, Math.max(3, lane * 0.2))
+          ? Math.min(6, Math.max(3, strip * 0.2))
           : (dense ? 1.8 : 3) * (many ? 0.65 : 1);
       for (let n = from; n < to; n++) {
         const i = order[n] ?? 0;
@@ -264,89 +295,94 @@ function nearest({ answers, x, y, lit }: Plot, px: number, py: number): number |
   return best;
 }
 
-function Backdrop({ plot, width }: { plot: Plot; width: number }) {
-  const { tiers, lanes, scale, bottom, column, lane, left, zones } = plot;
-  const many = lanes.length > 1;
-  const ticks = [0, 1, 10, 100, 1000, 10_000, 100_000].filter((t) => {
-    const y = scale(depth(t));
-    return y >= TOP && y <= bottom;
-  });
+/** The depths worth a line, and where they fall. */
+function ticks({ scale, top, bottom }: Plot) {
+  return [0, 1, 10, 100, 1000, 10_000, 100_000]
+    .map((players) => ({ players, y: scale(depth(players)) }))
+    .filter(({ y }) => y >= top && y <= bottom);
+}
+
+function Axis({ plot }: { plot: Plot }) {
   return (
-    <svg width={width} height={HEIGHT} className="absolute inset-0" aria-hidden>
-      {ticks.map((t) => (
-        <g key={t}>
-          {many && (
+    <svg width={LEFT} height={HEIGHT} className="absolute top-0 left-0" aria-hidden>
+      {ticks(plot).map(({ players, y }) => (
+        <text
+          key={players}
+          x={LEFT - 8}
+          y={y}
+          dy="0.35em"
+          textAnchor="end"
+          className="fill-muted text-xs tabular-nums"
+        >
+          {players < 1000 ? players : compact(players)}
+        </text>
+      ))}
+    </svg>
+  );
+}
+
+function Backdrop({
+  plot,
+  questions,
+}: {
+  plot: Plot;
+  questions: readonly { id: number; text: string }[];
+}) {
+  const { tiers, ids, width, group, strip, left, icon, header, wordy, top, zones } = plot;
+  const many = ids.length > 1;
+  return (
+    <>
+      <svg width={width} height={HEIGHT} className="absolute inset-0" aria-hidden>
+        {many &&
+          ticks(plot).map(({ players, y }) => (
             <line
-              x1={LEFT}
+              key={players}
               x2={width}
-              y1={scale(depth(t))}
-              y2={scale(depth(t))}
+              y1={y}
+              y2={y}
               className="stroke-line"
               strokeOpacity={0.5}
             />
-          )}
-          <text
-            x={LEFT - 8}
-            y={scale(depth(t))}
-            dy="0.35em"
-            textAnchor="end"
-            className="fill-muted text-xs tabular-nums"
-          >
-            {t < 1000 ? t : compact(t)}
-          </text>
-        </g>
-      ))}
-      {zones.map((z, i) => (
-        <g key={z.key}>
-          <rect
-            x={z.x + (many ? 0.5 : 1)}
-            y={z.top + 1}
-            width={Math.max(0, lane - (many ? 1 : 2))}
-            height={Math.max(2, z.bottom - z.top - 2)}
-            rx={many ? 2 : 4}
-            fill={z.color}
-            fillOpacity={0.16}
-          />
-          {!many && i > 0 && (
-            <line x1={LEFT} x2={width} y1={z.top} y2={z.top} className="stroke-line" />
-          )}
-        </g>
-      ))}
-      {tiers.map((t, i) => {
-        const tier = TIERS[t];
-        const middle = LEFT + (i + 0.5) * column;
-        if (!tier) return null;
-        return (
-          <g key={t}>
-            <image href={TIER_ICONS[tier]} x={middle - 16} y={0} width={32} height={32} />
-            <text
-              x={middle}
-              y={50}
-              textAnchor="middle"
-              fill={TIER_COLORS[tier]}
-              className={`font-semibold ${column < 80 ? "text-xs" : ""}`}
-            >
-              {TIER_NAMES[tier]}
-            </text>
-            {many &&
-              lanes.map((question, l) =>
-                // On a phone there's only room for the ends.
-                lane < 14 && l > 0 && l < lanes.length - 1 ? null : (
-                  <text
-                    key={question}
-                    x={left(i, l + 0.5)}
-                    y={HEIGHT - 6}
-                    textAnchor="middle"
-                    className="fill-muted text-xs tabular-nums"
-                  >
-                    {question}
-                  </text>
-                ),
-              )}
+          ))}
+        {zones.map((z, i) => (
+          <g key={z.key}>
+            <rect
+              x={z.x + 1}
+              y={z.top + 1}
+              width={Math.max(0, strip - 2)}
+              height={Math.max(2, z.bottom - z.top - 2)}
+              rx={many ? 2 : 4}
+              fill={z.color}
+              fillOpacity={0.16}
+            />
+            {!many && i > 0 && <line x2={width} y1={z.top} y2={z.top} className="stroke-line" />}
           </g>
-        );
-      })}
-    </svg>
+        ))}
+        {ids.map((id, l) =>
+          tiers.map((t, i) => (
+            <image
+              key={`${id}.${t}`}
+              href={TIER_ICONS[TIERS[t] ?? "plankton"]}
+              x={left(i + 0.5, l) - icon / 2}
+              y={top - 8 - icon}
+              width={icon}
+              height={icon}
+            />
+          )),
+        )}
+      </svg>
+      {many &&
+        ids.map((id, l) => (
+          <p
+            key={id}
+            className={`absolute top-0 overflow-hidden text-xs text-muted ${wordy ? "" : "text-center"}`}
+            style={{ left: left(0, l), width: group - GAP, maxHeight: header }}
+          >
+            <span className="font-semibold text-ink">{id}</span>
+            {wordy && ` ${questions.find((q) => q.id === id)?.text}`}
+          </p>
+        ))}
+    </>
   );
 }
 

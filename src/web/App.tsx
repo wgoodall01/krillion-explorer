@@ -13,6 +13,7 @@ import { Changes } from "./sections/Changes.tsx";
 import { Extremes } from "./sections/Extremes.tsx";
 import { Krillions } from "./sections/Krillions.tsx";
 import { QuestionBars } from "./sections/QuestionBars.tsx";
+import { QuestionCards } from "./sections/QuestionCards.tsx";
 import { TierLabel } from "./TierLabel.tsx";
 
 const Question = z.object({
@@ -144,26 +145,22 @@ function Report({
         </p>
       </section>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-y border-line py-3">
-        <Select
-          label="Question"
-          value={question ? String(question.id) : ""}
-          onChange={(value) => setQ(value || null)}
-          options={[
-            ["", "All seven questions"],
-            ...questions.map((x): [string, string] => [String(x.id), `${x.id}. ${x.text}`]),
-          ]}
+      <div id="depth" className="scroll-mt-4">
+        <QuestionCards
+          source={table}
+          questions={questions}
+          selected={question?.id ?? null}
+          onSelect={(id) => setQ(id === null ? null : String(id))}
         />
-        {flow && <FlowChip flow={flow} onClear={() => setFlow(null)} />}
-      </div>
-
-      <div id="depth" className="scroll-mt-6 pt-6">
+        <div className="flex min-h-12 items-center">
+          {flow && <FlowChip flow={flow} onClear={() => setFlow(null)} />}
+        </div>
         <DepthChart source={source} questions={questions} flow={flow} />
         <p className="mt-4 max-w-2xl text-muted">
           Every answer, in the column of the tier Krillion gave it and at the depth its picks put
           it. Its color is the tier those picks earned, so a dot that doesn't match its column is in
           the wrong one. The exception is yellow at one pick or none: any of those could have been
-          the Krillion. {!question && "Each column has a strip for every question, 1 to 7."}
+          the Krillion.
         </p>
       </div>
 
