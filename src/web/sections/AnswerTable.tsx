@@ -1,4 +1,4 @@
-import { type QuestionRow, Tier } from "../../api/tables.schema.ts";
+import { type QuestionRow, Tier, TIERS } from "../../api/tables.schema.ts";
 import { useDeferredValue, useState } from "react";
 import { z } from "zod";
 import { useRows } from "../lib/data.ts";
@@ -8,8 +8,30 @@ import { Select } from "../Select.tsx";
 import { TierLabel } from "../TierLabel.tsx";
 
 const PAGE = 50;
-/** `total` is how many rows match in all, whatever the limit. */
-const Row = Judged.extend({ total: z.number() });
+/** `total` is how many rows match in all, whatever the limit. `share` is of its question's picks. */
+const Row = Judged.extend({ total: z.number(), share: z.number() });
+
+const byTier = (column: "tier" | "earned") =>
+  `list_position(['${TIERS.join("', '")}'], ${column}::VARCHAR)`;
+
+type Column = {
+  label: string;
+  /** What to sort on. */
+  sql: string;
+  /** The way round that a first click sorts. */
+  desc: boolean;
+  number?: true;
+};
+// By size, whichever way it's off, so the worst calls come first.
+const OFF_BY: Column = { label: "Off by", sql: "abs(bonus)", desc: true, number: true };
+const COLUMNS: Column[] = [
+  { label: "Answer", sql: "strip_accents(lower(answer))", desc: false },
+  { label: "Krillion says", sql: byTier("tier"), desc: true },
+  { label: "Players say", sql: byTier("earned"), desc: true },
+  OFF_BY,
+  { label: "Picks", sql: "players", desc: true, number: true },
+  { label: "% picked", sql: "share", desc: true, number: true },
+];
 
 export function AnswerTable({
   source,
@@ -28,6 +50,7 @@ export function AnswerTable({
 }) {
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  const [sort, setSort] = useState({ by: OFF_BY, desc: OFF_BY.desc });
   // The dropdown's choice lasts until the page moves to another question.
   const [choice, setChoice] = useState({ page: selected, id: selected });
   const id = choice.page === selected ? choice.id : selected;
@@ -37,10 +60,14 @@ export function AnswerTable({
   // `from` and `to` have been through `Tier`; what's typed in the box goes in as a parameter.
   const result = useRows(
     Row,
-    `SELECT *, count(*) OVER () AS total FROM ${source}
+    `SELECT *, count(*) OVER () AS total
+     FROM (
+       SELECT *, players / sum(players) OVER (PARTITION BY id)::DOUBLE AS share FROM ${source}
+     )
      WHERE contains(lower(answer), ?) ${id === null ? "" : `AND id = ${id}`}
        ${from ? `AND tier = '${from}'` : ""} ${to ? `AND earned = '${to}'` : ""}
-     ORDER BY players DESC, answer LIMIT ${limit}`,
+     ORDER BY ${sort.by.sql} ${sort.desc ? "DESC" : "ASC"}, players DESC, answer, id
+     LIMIT ${limit}`,
     [needle],
   );
   const rows = result.data ?? [];
@@ -98,13 +125,32 @@ export function AnswerTable({
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-160 text-left">
           <thead className="text-sm text-muted">
-            <tr className="[&>th]:py-2 [&>th]:pr-4 [&>th]:font-normal">
-              <th>Answer</th>
-              <th>Krillion says</th>
-              <th>Players say</th>
-              <th className="text-right">Off by</th>
-              <th className="text-right">Picks</th>
-              <th className="text-right">% picked</th>
+            <tr>
+              {COLUMNS.map((column) => {
+                const sorted = sort.by === column;
+                return (
+                  <th
+                    key={column.label}
+                    aria-sort={sorted ? (sort.desc ? "descending" : "ascending") : undefined}
+                    className={`pr-4 font-normal ${column.number ? "text-right" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSort({
+                          by: column,
+                          desc: sorted ? !sort.desc : column.desc,
+                        });
+                        setLimit(PAGE);
+                      }}
+                      className={`cursor-pointer whitespace-nowrap hover:text-ink ${sorted ? "text-ink" : ""}`}
+                    >
+                      {column.label}
+                      {sorted && <span aria-hidden> {sort.desc ? "↓" : "↑"}</span>}
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -129,9 +175,7 @@ export function AnswerTable({
                   </td>
                   <td className="text-right whitespace-nowrap tabular-nums">{signed(a.bonus)}</td>
                   <td className="text-right tabular-nums">{full(a.players)}</td>
-                  <td className="text-right tabular-nums">
-                    {question && finePercent(a.players / question.players)}
-                  </td>
+                  <td className="text-right tabular-nums">{finePercent(a.share)}</td>
                 </tr>
               );
             })}
