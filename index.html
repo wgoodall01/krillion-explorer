@@ -4,6 +4,38 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
+    <script>
+      // For half a minute after a deploy, this page can arrive before the files it names do. If one
+      // is missing, try again every 3 seconds, 10 times at most. This has to come before those
+      // files, and can't be one of them.
+      {
+        const KEY = "reloads";
+        let missing = false;
+        addEventListener(
+          "error",
+          ({ target }) => {
+            const url = target.src || target.href;
+            if (missing || !/^(SCRIPT|LINK)$/.test(target.tagName) || !/\/assets\//.test(url))
+              return;
+            missing = true;
+            try {
+              const reloads = Number(sessionStorage.getItem(KEY));
+              if (reloads >= 10) return;
+              sessionStorage.setItem(KEY, reloads + 1);
+              setTimeout(() => location.reload(), 3000);
+            } catch {
+              // With no storage there's no count, and reloading could go on forever.
+            }
+          },
+          true, // These events don't bubble.
+        );
+        addEventListener("load", () => {
+          try {
+            if (!missing) sessionStorage.removeItem(KEY);
+          } catch {}
+        });
+      }
+    </script>
     <meta name="theme-color" content="#071a2c" />
     <meta
       name="description"
