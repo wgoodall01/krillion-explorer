@@ -31,6 +31,8 @@ export function useSnapshots() {
       );
     },
     refetchInterval: 5 * 60_000,
+    // A timeout has already kept them waiting long enough.
+    retry: (failures, error) => error.name !== "TimeoutError" && failures < 3,
   });
 }
 

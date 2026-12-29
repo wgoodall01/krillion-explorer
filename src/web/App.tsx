@@ -7,6 +7,7 @@ import { type Snapshot, useRows, useSnapshots, today, useJudged, parquet } from 
 import { compact, dayLabel, percent, timeLabel } from "./lib/format.ts";
 import { CheatingNote, EarnedLabel } from "./Cheating.tsx";
 import { useParam } from "./lib/hooks.ts";
+import { ErrorDetail } from "./ErrorDetail.tsx";
 import { Loader } from "./Loader.tsx";
 import { Advanced } from "./sections/Advanced.tsx";
 import { AnswerTable } from "./sections/AnswerTable.tsx";
@@ -41,7 +42,11 @@ export function App() {
 
   if (snapshots.isPending) return <Loader label="initializing..." />;
   if (snapshots.isError) {
-    return <Notice>Couldn't load the list of snapshots. Reload to try again.</Notice>;
+    return (
+      <Notice error={snapshots.error}>
+        Couldn't load the list of snapshots. Reload to try again.
+      </Notice>
+    );
   }
   const all = snapshots.data;
   const now = today();
@@ -83,7 +88,11 @@ function Day({ snapshot, first }: { snapshot: Snapshot; first: Snapshot }) {
   const table = useJudged(snapshot);
   const questions = useRows(Question, `FROM ${parquet(snapshot.question)} ORDER BY id`);
   if (table.isError || questions.isError) {
-    return <Notice>Couldn't load this snapshot. Reload to try again.</Notice>;
+    return (
+      <Notice error={table.error ?? questions.error}>
+        Couldn't load this snapshot. Reload to try again.
+      </Notice>
+    );
   }
   if (!table.data || !questions.data) return <Loader label="loading data..." />;
   return (
@@ -274,13 +283,14 @@ function FlowChip({ flow, onClear }: { flow: string; onClear: () => void }) {
   );
 }
 
-function Notice({ children }: { children: ReactNode }) {
+function Notice({ children, error }: { children: ReactNode; error?: Error | null }) {
   return (
-    <p
+    <div
       role="status"
-      className="grid min-h-dvh place-items-center px-6 text-center text-lg text-muted"
+      className="grid min-h-dvh place-content-center gap-3 px-6 text-center text-lg text-muted"
     >
-      {children}
-    </p>
+      <p>{children}</p>
+      {error && <ErrorDetail error={error} />}
+    </div>
   );
 }
