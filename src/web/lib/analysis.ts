@@ -1,11 +1,19 @@
 import { type AnswerRow, type Tier, TIERS } from "../../api/tables.schema.ts";
 import type { Judged } from "./tiers.ts";
 
-/** Everything the page works out from a snapshot. Pure functions, which `worker.ts` runs. */
+/**
+ * Everything the page works out from a snapshot. Pure functions, which `worker.ts` runs.
+ *
+ * The same snapshot always gives the same page: every sort settles its ties, down to the answer's
+ * text and its question, and anything that looks random comes from `seedFrom`.
+ */
 
 export type Answer = Pick<AnswerRow, "id" | "answer" | "tier" | "score" | "players">;
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+/** Settles any tie: most picked first, then by name, then by question. */
+const tiebreak = (a: Judged, b: Judged) =>
+  b.players - a.players || compare(a.answer, b.answer) || a.id - b.id;
 const place = (tier: Tier) => TIERS.indexOf(tier);
 /** `part / whole`, or 0 of nothing. */
 const share = (part: number, whole: number) => (whole === 0 ? 0 : part / whole);
@@ -86,7 +94,7 @@ export function wrongByQuestion(rows: readonly Judged[]) {
       }));
       return { id, total: share(misplaced(mine), picks), tiers };
     })
-    .toSorted((a, b) => b.total - a.total);
+    .toSorted((a, b) => b.total - a.total || a.id - b.id);
 }
 
 /** Every answer Krillion put in `from` that its picks put in `to`. */
@@ -114,7 +122,7 @@ export function flows(rows: readonly Judged[], byPicks: boolean): Flow[] {
         answers: group.length,
         picks,
         examples: group
-          .toSorted((a, b) => b.players - a.players)
+          .toSorted(tiebreak)
           .slice(0, 3)
           .map((a) => a.answer)
           .join(", "),
@@ -130,30 +138,30 @@ export function extremes(rows: readonly Judged[], count: number) {
   return {
     over: rows
       .filter((a) => a.verdict === "over" && a.tier !== "krillion")
-      .toSorted((a, b) => points(b) - points(a))
+      .toSorted((a, b) => points(b) - points(a) || tiebreak(a, b))
       .slice(0, count),
     under: rows
       .filter((a) => a.verdict === "under")
-      .toSorted((a, b) => points(a) - points(b))
+      .toSorted((a, b) => points(a) - points(b) || tiebreak(a, b))
       .slice(0, count),
   };
 }
 
 /** Each question's 100-point answer. */
 export const krillions = (rows: readonly Judged[]) =>
-  rows.filter((a) => a.tier === "krillion").toSorted((a, b) => a.id - b.id);
+  rows.filter((a) => a.tier === "krillion").toSorted((a, b) => a.id - b.id || tiebreak(a, b));
 
 /** Answers only one player gave, and the lowest rated of those that weren't the Krillion. */
-export function robberies(rows: readonly Judged[], count: number) {
+export function robberies(rows: readonly Judged[], seed: number, count: number) {
   const unique = rows.filter((a) => a.players === 1);
   const robbed = unique.filter((a) => a.tier !== "krillion");
   // Within a tier, take one from each question before a second from any. The hash is a shuffle
-  // that comes out the same every time.
+  // that comes out the same all day.
   const worst = [...groupBy(robbed, (a) => `${a.tier} ${a.id}`).values()]
     .flatMap((group) =>
       group
-        .map((a) => ({ a, order: hash(a.answer) }))
-        .toSorted((x, y) => x.order - y.order)
+        .map((a) => ({ a, order: hash(a.answer, seed) }))
+        .toSorted((x, y) => x.order - y.order || tiebreak(x.a, y.a))
         .map(({ a }, turn) => ({ a, turn })),
     )
     .toSorted((x, y) => place(x.a.tier) - place(y.a.tier) || x.turn - y.turn || x.a.id - y.a.id)
@@ -183,7 +191,7 @@ export function changes(before: readonly Judged[], after: readonly Judged[], cou
     moved: moved.length,
     picks: sum(both, ({ was, now }) => now.players - was.players),
     moves: moved
-      .toSorted((a, b) => b.now.players - a.now.players)
+      .toSorted((a, b) => tiebreak(a.now, b.now))
       .slice(0, count)
       .map(({ was, now }) => ({ id: now.id, answer: now.answer, was: was.tier, now: now.tier })),
   };
@@ -203,9 +211,6 @@ export type Search = {
 };
 /** `share` is of its question's picks. */
 export type Found = Judged & { share: number };
-
-const tiebreak = (a: Judged, b: Judged) =>
-  b.players - a.players || compare(a.answer, b.answer) || a.id - b.id;
 
 /** One page of the answer table, and how many answers match in all. */
 export function search(rows: readonly Judged[], by: Search): { total: number; rows: Found[] } {
@@ -252,12 +257,12 @@ const withoutAccents = (text: string) =>
  * What the depth chart draws, a column at a time: there can be over 100,000 answers, and arrays of
  * numbers can leave the worker without being copied. Tiers are their place in TIERS.
  */
-export function columns(rows: readonly Judged[]) {
+export function columns(rows: readonly Judged[], seed: number) {
   // One long string and where each answer ends, which is far quicker to copy than many strings.
   let end = 0;
   const ends = Uint32Array.from(rows, (a) => (end += a.answer.length));
   // The scatter comes from the answer's name, so it keeps its place from hour to hour.
-  const hashes = Uint32Array.from(rows, (a) => hash(a.answer));
+  const hashes = Uint32Array.from(rows, (a) => hash(a.answer, seed));
   return {
     length: rows.length,
     id: Uint16Array.from(rows, (a) => a.id),
@@ -275,9 +280,19 @@ export function columns(rows: readonly Judged[]) {
   };
 }
 
-/** 32 bits of FNV-1a, stirred so that every bit depends on every character. */
-function hash(text: string): number {
-  let h = 0x811c9dc5;
+/** The seed for a day's randomness: 32 bits of the SHA-256 of its questions, end to end. */
+export async function seedFrom(questions: readonly { id: number; text: string }[]) {
+  const text = questions
+    .toSorted((a, b) => a.id - b.id)
+    .map((q) => q.text)
+    .join("");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return new DataView(digest).getUint32(0);
+}
+
+/** 32 bits of FNV-1a, stirred so that every bit depends on the seed and every character. */
+function hash(text: string, seed: number): number {
+  let h = 0x811c9dc5 ^ seed;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);

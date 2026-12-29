@@ -20,6 +20,9 @@ export type Question = z.infer<typeof Question>;
 /** Some answers: a snapshot's file, and the one question to look at, or null for all of them. */
 export type Source = { url: string; id: number | null };
 
+/** A snapshot that's ready to ask about, by its answers' URL. `seed` is for its randomness. */
+export type Loaded = { url: string; questions: Question[]; seed: number };
+
 const TIMEOUT_MS = 60_000;
 
 async function download(url: string, columns?: string[]) {
@@ -79,14 +82,19 @@ const methods = {
         answer && question ? [{ dt, fetch: at, answer, question }] : [],
       );
   },
-  async questions(url: string): Promise<Question[]> {
-    const rows = await download(url, ["id", "text", "answers", "players"]);
-    return z
+  /** Get a whole snapshot ready. */
+  async open({ answer, question }: Snapshot): Promise<Loaded> {
+    const [rows] = await Promise.all([
+      download(question, ["id", "text", "answers", "players"]),
+      judged(answer),
+    ]);
+    const questions = z
       .array(Question)
       .parse(rows)
       .toSorted((a, b) => a.id - b.id);
+    return { url: answer, questions, seed: await analysis.seedFrom(questions) };
   },
-  /** Get a snapshot ready, and return its URL. */
+  /** Get a snapshot's answers ready, and return their URL. */
   async load(url: string) {
     await judged(url);
     return url;
@@ -97,9 +105,9 @@ const methods = {
   extremes: async (source: Source, count: number) =>
     analysis.extremes(await answers(source), count),
   krillions: async (source: Source) => analysis.krillions(await answers(source)),
-  robberies: async (source: Source, count: number) =>
-    analysis.robberies(await answers(source), count),
-  columns: async (source: Source) => analysis.columns(await answers(source)),
+  robberies: async (source: Source, seed: number, count: number) =>
+    analysis.robberies(await answers(source), seed, count),
+  columns: async (source: Source, seed: number) => analysis.columns(await answers(source), seed),
   search: async (url: string, by: analysis.Search) => analysis.search(await judged(url), by),
   changes: async (first: string, latest: string, count: number) =>
     analysis.changes(...(await Promise.all([judged(first), judged(latest)])), count),

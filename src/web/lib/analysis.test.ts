@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Tier } from "../../api/tables.schema.ts";
-import { changes, columns, flows, judge, robberies, search, summary } from "./analysis.ts";
+import {
+  changes,
+  columns,
+  extremes,
+  flows,
+  judge,
+  robberies,
+  search,
+  seedFrom,
+  summary,
+} from "./analysis.ts";
 import { downloadSql } from "./krillion_sql.ts";
 import { POINTS } from "./tiers.ts";
 
@@ -85,7 +95,7 @@ it("finds robberies, lowest tier first and from different questions", () => {
     ["e", "plankton", 1, 2],
     ["f", "rare", 0, 2],
   );
-  const found = robberies(rows, 3);
+  const found = robberies(rows, 0, 3);
   expect(found).toMatchObject({ unique: 5, share: 1, robbed: 0.8 });
   expect(found.worst.map((a) => [a.tier, a.id])).toEqual([
     ["plankton", 1],
@@ -122,9 +132,54 @@ it("searches, sorts and counts what the limit leaves out", () => {
 });
 
 it("packs every answer's text so it can be cut out again", () => {
-  const { text, ends } = columns(judged(["Çatal", "rare", 9], ["", "rare", 5], ["🦐!", "rare", 1]));
+  const { text, ends } = columns(
+    judged(["Çatal", "rare", 9], ["", "rare", 5], ["🦐!", "rare", 1]),
+    0,
+  );
   const cut = Array.from(ends, (end, i) => text.slice(ends[i - 1] ?? 0, end));
   expect(cut).toEqual(["Çatal", "", "🦐!"]);
+});
+
+/** What every section shows. */
+const everything = (rows: Row[]) => {
+  const all = judged(...rows);
+  const by = { id: null, text: "", from: undefined, to: undefined, desc: true, limit: 50 };
+  const later = judged(...rows.map(([a, , n, id]): Row => [a, "deepcut", n, id]));
+  return [
+    all,
+    extremes(all, 8),
+    robberies(all, 1, 3),
+    changes(all, later, 20),
+    search(all, { ...by, sort: "bonus" }),
+    flows(all, true).toSorted((a, b) => (a.from + a.to < b.from + b.to ? -1 : 1)),
+  ];
+};
+
+describe("the same every time", () => {
+  const ties = Array.from({ length: 40 }, (_, i): Row => {
+    const tier = i % 2 ? "plankton" : "rare";
+    return [`answer ${i}`, tier, 1, 1 + (i % 4)];
+  });
+
+  it("settles ties the same way whatever order the answers come in", () => {
+    expect(everything(ties.toReversed())).toEqual(everything(ties));
+  });
+
+  it("seeds a day's randomness from its questions, in order", async () => {
+    const [one, two] = [
+      { id: 1, text: "Name a fish" },
+      { id: 2, text: "Name a boat" },
+    ];
+    const seed = await seedFrom([one, two]);
+    expect(await seedFrom([two, one])).toBe(seed);
+    const other = await seedFrom([one, { id: 2, text: "Name a coat" }]);
+    expect(other).not.toBe(seed);
+
+    const rows = judged(...ties);
+    expect(columns(rows, seed)).toEqual(columns(rows, seed));
+    expect(columns(rows, other).across).not.toEqual(columns(rows, seed).across);
+    expect(robberies(rows, other, 3).worst).not.toEqual(robberies(rows, seed, 3).worst);
+  });
 });
 
 it("the download points at the site it came from", () => {

@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { partitionFor } from "../../api/time.ts";
 import type { Methods, Request, Response, Snapshot, Source } from "./worker.ts";
 
-export type { Question, Snapshot, Source } from "./worker.ts";
+export type { Loaded, Snapshot, Source } from "./worker.ts";
 
 type Args<M extends keyof Methods> = Parameters<Methods[M]>;
 type Result<M extends keyof Methods> = Awaited<ReturnType<Methods[M]>>;
@@ -62,17 +62,18 @@ export function useSnapshots() {
   });
 }
 
-export function useQuestions(snapshot: Snapshot) {
+/** A snapshot, downloaded and ready to ask about. */
+export function useSnapshot(snapshot: Snapshot) {
   return useQuery({
-    queryKey: ["questions", snapshot.question],
-    queryFn: () => ask("questions", snapshot.question),
+    queryKey: ["open", snapshot],
+    queryFn: () => ask("open", snapshot),
     staleTime: Infinity,
     placeholderData: keepPreviousData,
     retry,
   });
 }
 
-/** Have the worker download a snapshot's answers and judge them. The data is its URL. */
+/** Only a snapshot's answers, to compare another with. The data is their URL. */
 export function useJudged(snapshot: Snapshot) {
   return useQuery({
     queryKey: ["load", snapshot.answer],
@@ -98,11 +99,11 @@ export function useAnalysis<M extends keyof Methods>(method: M, ...args: Args<M>
 }
 
 /** Every answer, a column at a time. */
-export function useAnswers(source: Source) {
+export function useAnswers(source: Source, seed: number) {
   return useQuery({
-    queryKey: ["columns", source],
+    queryKey: ["columns", source, seed],
     queryFn: async () => {
-      const { text, ends, ...columns } = await ask("columns", source);
+      const { text, ends, ...columns } = await ask("columns", source, seed);
       return { ...columns, text: (row: number) => text.slice(ends[row - 1] ?? 0, ends[row]) };
     },
     staleTime: Infinity,

@@ -8,12 +8,15 @@ import { TierLabel } from "../TierLabel.tsx";
 /** Answers only one player gave that still weren't the Krillion, the lowest rated first. */
 export function Robberies({
   source,
+  seed,
   questions,
 }: {
   source: Source;
+  /** For the choice among answers that are equally bad. */
+  seed: number;
   questions: readonly Pick<QuestionRow, "id" | "text">[];
 }) {
-  const { data } = useAnalysis("robberies", source, 3);
+  const { data } = useAnalysis("robberies", source, seed, 3);
   const worst = data?.worst[0]?.tier;
   if (!data || !worst) return null;
 

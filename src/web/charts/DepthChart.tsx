@@ -35,15 +35,18 @@ const depth = (players: number) => (players === 0 ? -0.5 : Math.log10(players));
  */
 export function DepthChart({
   source,
+  seed,
   questions,
   flow,
 }: {
   source: Source;
+  /** For the scatter. */
+  seed: number;
   questions: readonly { id: number; text: string }[];
   /** `from.to`, the tiers of the answers to pick out. */
   flow: string | null;
 }) {
-  const { data: answers } = useAnswers(source);
+  const { data: answers } = useAnswers(source, seed);
   const [box, width] = useWidth<HTMLDivElement>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const plot = useMemo(

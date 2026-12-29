@@ -3,13 +3,12 @@ import { Tier } from "../api/tables.schema.ts";
 import { DepthChart } from "./charts/DepthChart.tsx";
 import { Sankey } from "./charts/Sankey.tsx";
 import {
-  type Question,
+  type Loaded,
   type Snapshot,
   type Source,
   today,
   useAnalysis,
-  useJudged,
-  useQuestions,
+  useSnapshot,
   useSnapshots,
 } from "./lib/data.ts";
 import { compact, dayLabel, percent, timeLabel } from "./lib/format.ts";
@@ -79,39 +78,26 @@ export function App() {
 }
 
 function Day({ snapshot, first }: { snapshot: Snapshot; first: Snapshot }) {
-  const table = useJudged(snapshot);
-  const questions = useQuestions(snapshot);
-  if (table.isError || questions.isError) {
-    return (
-      <Notice error={table.error ?? questions.error}>
-        Couldn't load this snapshot. Reload to try again.
-      </Notice>
-    );
+  const loaded = useSnapshot(snapshot);
+  if (loaded.isError) {
+    return <Notice error={loaded.error}>Couldn't load this snapshot. Reload to try again.</Notice>;
   }
-  if (!table.data || !questions.data) return <Loader label="loading data..." />;
+  if (!loaded.data) return <Loader label="loading data..." />;
   return (
-    <Report
-      url={table.data}
-      stale={table.isPlaceholderData}
-      questions={questions.data}
-      snapshot={snapshot}
-      first={first}
-    />
+    <Report {...loaded.data} stale={loaded.isPlaceholderData} snapshot={snapshot} first={first} />
   );
 }
 
 function Report({
   url,
-  stale,
   questions,
+  seed,
+  stale,
   snapshot,
   first,
-}: {
-  /** The snapshot, by its answers' URL. */
-  url: string;
+}: Loaded & {
   /** Still showing the last snapshot while this one loads. */
   stale: boolean;
-  questions: Question[];
   snapshot: Snapshot;
   first: Snapshot;
 }) {
@@ -152,7 +138,7 @@ function Report({
         <div className="flex min-h-12 items-center">
           {flow && <FlowChip flow={flow} onClear={() => setFlow(null)} />}
         </div>
-        <DepthChart source={source} questions={questions} flow={flow} />
+        <DepthChart source={source} seed={seed} questions={questions} flow={flow} />
         <p className="mt-4 max-w-2xl text-muted">
           Every answer, in the column of the tier Krillion gave it and at the depth its picks put
           it. Its color is the tier those picks earned, so a dot that doesn't match its column is in
@@ -161,7 +147,7 @@ function Report({
         </p>
       </div>
 
-      <Robberies source={source} questions={questions} />
+      <Robberies source={source} seed={seed} questions={questions} />
 
       <Section
         title="Where each tier's answers belong"

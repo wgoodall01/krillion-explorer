@@ -46,13 +46,14 @@ FROM dealt;
  * Needs at least one row in `files`: a view can't read from no files.
  *
  * The views read their file lists from variables, and the order here matters. Creating a view
- * checks every file it would read, at a request each. So the views are made while each list holds a single file, and the lists are filled in
- * after: startup costs the same however much history there is.
+ * checks every file it would read, at a request each. So the views are made while each list holds
+ * a single file, and the lists are filled in after: startup costs the same however much history
+ * there is.
  */
 const viewsSql = `\
 -- One file each for now: creating a view checks every file it covers. The full lists follow.
-SET VARIABLE question_all = (SELECT [any_value(url)] FROM files WHERE table_name = 'question');
-SET VARIABLE answer_all = (SELECT [any_value(url)] FROM files WHERE table_name = 'answer');
+SET VARIABLE question_all = (SELECT [min(url)] FROM files WHERE table_name = 'question');
+SET VARIABLE answer_all = (SELECT [min(url)] FROM files WHERE table_name = 'answer');
 SET VARIABLE question = getvariable('question_all');
 SET VARIABLE answer = getvariable('answer_all');
 
@@ -70,13 +71,13 @@ CREATE OR REPLACE VIEW judged_all AS
 FROM judge('answer_all');
 
 -- Every fetch of every day.
-SET VARIABLE question_all = (SELECT list(url) FROM files WHERE table_name = 'question');
-SET VARIABLE answer_all = (SELECT list(url) FROM files WHERE table_name = 'answer');
+SET VARIABLE question_all = (SELECT list(url ORDER BY url) FROM files WHERE table_name = 'question');
+SET VARIABLE answer_all = (SELECT list(url ORDER BY url) FROM files WHERE table_name = 'answer');
 -- Each day's latest fetch.
-SET VARIABLE question = (SELECT list(url) FROM (
+SET VARIABLE question = (SELECT list(url ORDER BY url) FROM (
   SELECT arg_max(url, "fetch") AS url FROM files WHERE table_name = 'question' GROUP BY dt
 ));
-SET VARIABLE answer = (SELECT list(url) FROM (
+SET VARIABLE answer = (SELECT list(url ORDER BY url) FROM (
   SELECT arg_max(url, "fetch") AS url FROM files WHERE table_name = 'answer' GROUP BY dt
 ));
 `;
@@ -101,5 +102,5 @@ ${viewsSql}
 SELECT q.dt, q.text, a.answer, a.players
 FROM answer a JOIN question q ON (q.dt, q.id) = (a.dt, a.id)
 WHERE a.tier = 'krillion'
-ORDER BY q.dt, q.id;
+ORDER BY q.dt, q.id, a.answer;
 `;
