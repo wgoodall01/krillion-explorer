@@ -11,6 +11,9 @@ It's one Cloudflare Worker:
 - **`src/web`** is the site. It runs DuckDB in the browser, and every chart is a SQL query over
   those Parquet files.
 
+The tier names, colors and icons (`src/web/icons`) are Krillion's. This is a fan project and isn't
+affiliated with it.
+
 `cloudflare.config.ts` describes the deployment, and one Vite build makes both halves of it.
 
 ## Develop

@@ -1,4 +1,10 @@
 import type { Tier } from "../../api/tables.schema.ts";
+import deepcut from "../icons/deepcut.png";
+import krillion from "../icons/krillion.png";
+import plankton from "../icons/plankton.png";
+import rare from "../icons/rare.png";
+import schooler from "../icons/schooler.png";
+import tooclever from "../icons/tooclever.png";
 import type { Verdict } from "./tiers.ts";
 
 export const TIER_NAMES: Record<Tier, string> = {
@@ -16,11 +22,24 @@ export const VERDICT_NAMES: Record<Verdict, string> = {
   under: "Underpaid",
 };
 
-/** CSS custom properties, defined in styles.css. */
-export const VERDICT_COLORS: Record<Verdict, string> = {
-  over: "var(--color-verdict-over)",
-  right: "var(--color-verdict-right)",
-  under: "var(--color-verdict-under)",
+/** Krillion's colours. CSS custom properties, defined in styles.css. */
+export const TIER_COLORS: Record<Tier, string> = {
+  plankton: "var(--color-tier-plankton)",
+  tooclever: "var(--color-tier-tooclever)",
+  schooler: "var(--color-tier-schooler)",
+  rare: "var(--color-tier-rare)",
+  deepcut: "var(--color-tier-deepcut)",
+  krillion: "var(--color-tier-krillion)",
+};
+
+/** Krillion's own icons. */
+export const TIER_ICONS: Record<Tier, string> = {
+  plankton,
+  tooclever,
+  schooler,
+  rare,
+  deepcut,
+  krillion,
 };
 
 const compactFormat = new Intl.NumberFormat("en-US", {

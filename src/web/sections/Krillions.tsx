@@ -1,6 +1,6 @@
 import type { QuestionRow } from "../../api/tables.schema.ts";
 import { useRows } from "../lib/data.ts";
-import { full, ordinal } from "../lib/format.ts";
+import { full, ordinal, TIER_ICONS } from "../lib/format.ts";
 import { Judged } from "../lib/tiers.ts";
 
 /** Each question's one 100-point answer, and how many answers were picked less. */
@@ -25,7 +25,10 @@ export function Krillions({
           return (
             <li key={a.id} className="border-t border-line pt-4">
               <p className="text-sm text-muted">{q?.text}</p>
-              <p className="mt-2 font-display text-3xl leading-none">{a.answer}</p>
+              <p className="mt-2 flex items-center gap-2 font-display text-3xl leading-none text-tier-krillion">
+                <img src={TIER_ICONS.krillion} alt="" className="size-8" />
+                {a.answer}
+              </p>
               <p className="mt-2">
                 {ordinal(a.rank)} most picked of {full(of)}
               </p>

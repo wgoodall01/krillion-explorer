@@ -56,6 +56,19 @@ export async function refresh(): Promise<{ files: number }> {
   return { files };
 }
 
+/** A query's columns, for more rows than are worth turning into objects. */
+export async function columns(sql: string) {
+  const conn = await connect();
+  const table = await conn.query(sql);
+  return {
+    length: table.numRows,
+    /** A numeric column. */
+    numbers: (name: string): Float64Array => Float64Array.from(table.getChild(name)?.toArray()),
+    /** One value of a text column, read when it's asked for. */
+    text: (name: string, row: number) => String(table.getChild(name)?.get(row) ?? ""),
+  };
+}
+
 /** Run one query. `params` fill its `?`s. */
 export async function query<Row extends z.ZodType>(
   row: Row,

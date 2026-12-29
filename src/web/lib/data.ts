@@ -1,7 +1,8 @@
 import { partitionFor } from "../../api/time.ts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { query, refresh } from "./duckdb.ts";
+import { TIERS } from "../../api/tables.schema.ts";
+import { columns, query, refresh } from "./duckdb.ts";
 
 /** One fetch of one day. */
 const Snapshot = z.object({
@@ -60,6 +61,46 @@ export function useJudged(snapshot: Snapshot) {
     placeholderData: keepPreviousData,
   });
 }
+
+const place = (tier: "tier" | "earned") =>
+  `list_position(['${TIERS.join("', '")}'], ${tier}::VARCHAR) - 1 AS ${tier}`;
+
+/**
+ * Every answer in a judged table, a column at a time: there can be over 100,000. Tiers are
+ * their place in TIERS.
+ */
+export function useAnswers(source: string) {
+  return useQuery({
+    queryKey: ["answers", source],
+    queryFn: async () => {
+      // The scatter comes from the answer's name, so it keeps its place from hour to hour.
+      const table = await columns(
+        `SELECT id, ${place("tier")}, ${place("earned")}, players, rank, bonus, answer,
+           hash(answer) % 10000 / 10000 AS across, hash(answer || '~') % 10000 / 10000 AS lift
+         FROM ${source}`,
+      );
+      return {
+        length: table.length,
+        id: table.numbers("id"),
+        tier: table.numbers("tier"),
+        earned: table.numbers("earned"),
+        players: table.numbers("players"),
+        rank: table.numbers("rank"),
+        /** Points scored beyond what its picks earned: above 0 is overpaid. */
+        bonus: table.numbers("bonus"),
+        across: table.numbers("across"),
+        lift: table.numbers("lift"),
+        text: (row: number) => table.text("answer", row),
+      };
+    },
+    staleTime: Infinity,
+    structuralSharing: false,
+    placeholderData: keepPreviousData,
+    retry: false,
+    throwOnError: true,
+  });
+}
+export type Answers = NonNullable<ReturnType<typeof useAnswers>["data"]>;
 
 /** One file from the index, as something to select from. */
 export const parquet = (url: string) => `read_parquet('${url}', hive_partitioning = true)`;

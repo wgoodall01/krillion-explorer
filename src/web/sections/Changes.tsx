@@ -1,7 +1,8 @@
 import { Tier } from "../../api/tables.schema.ts";
 import { z } from "zod";
 import { type Snapshot, useJudged, useRows } from "../lib/data.ts";
-import { compact, full, TIER_NAMES, timeLabel } from "../lib/format.ts";
+import { compact, full, timeLabel } from "../lib/format.ts";
+import { TierLabel } from "../TierLabel.tsx";
 
 const Move = z.object({ id: z.number(), answer: z.string(), was: Tier, now: Tier });
 const Totals = z.object({ moved: z.number(), picks: z.number() });
@@ -73,7 +74,7 @@ function Comparison({
           >
             <span>{a.answer}</span>
             <span className="text-muted">
-              {TIER_NAMES[a.was]} to {TIER_NAMES[a.now]}
+              <TierLabel tier={a.was} /> to <TierLabel tier={a.now} />
             </span>
           </li>
         ))}

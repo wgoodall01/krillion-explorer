@@ -1,16 +1,11 @@
-import type { QuestionRow } from "../../api/tables.schema.ts";
+import { type QuestionRow, Tier, TIERS } from "../../api/tables.schema.ts";
 import { z } from "zod";
 import { useRows } from "../lib/data.ts";
-import { compact, percent, VERDICT_COLORS, VERDICT_NAMES } from "../lib/format.ts";
+import { compact, percent, TIER_COLORS, TIER_NAMES } from "../lib/format.ts";
 
-const Row = z.object({
-  id: z.number(),
-  over: z.number(),
-  under: z.number(),
-  right: z.number(),
-});
+const Row = z.object({ id: z.number(), tier: Tier, wrong: z.number(), total: z.number() });
 
-/** The share of each question's picks that were overpaid, underpaid or right. */
+/** The share of each question's picks that were in the wrong tier, by the tier they were in. */
 export function QuestionBars({
   source,
   questions,
@@ -22,25 +17,24 @@ export function QuestionBars({
 }) {
   const rows = useRows(
     Row,
-    `SELECT id,
-       sum(players) FILTER (verdict = 'over') / sum(players) AS "over",
-       sum(players) FILTER (verdict = 'under') / sum(players) AS "under",
-       sum(players) FILTER (verdict = 'right') / sum(players) AS "right"
-     FROM (SELECT id, verdict, players::DOUBLE AS players FROM ${source})
-     GROUP BY id ORDER BY "right"`,
+    `WITH shares AS (
+       SELECT id, tier, coalesce(sum(players) FILTER (verdict <> 'right'), 0)
+         / sum(sum(players)) OVER (PARTITION BY id)::DOUBLE AS wrong
+       FROM ${source} GROUP BY id, tier
+     )
+     SELECT *, sum(wrong) OVER (PARTITION BY id) AS total FROM shares ORDER BY total DESC, id`,
   );
+  const ids = [...new Set(rows.data?.map((row) => row.id))];
   return (
     <ul>
-      {rows.data?.map((row) => {
-        const q = questions.find((x) => x.id === row.id);
+      {ids.map((id) => {
+        const q = questions.find((x) => x.id === id);
+        const mine = rows.data?.filter((row) => row.id === id) ?? [];
         return (
-          <li key={row.id} className="border-t border-line last:border-b">
+          <li key={id} className="border-t border-line last:border-b">
             <button
               type="button"
-              onClick={() => {
-                onSelect(row.id);
-                scrollTo({ top: 0 });
-              }}
+              onClick={() => onSelect(id)}
               className="grid w-full cursor-pointer gap-x-8 gap-y-2 py-4 text-left hover:bg-raised/50 md:grid-cols-[1fr_1fr] md:items-center"
             >
               <span>
@@ -50,17 +44,23 @@ export function QuestionBars({
                 </span>
               </span>
               <span className="flex items-center gap-4">
-                <span className="flex h-4 flex-1 gap-0.5">
-                  {(["over", "under", "right"] as const).map((v) => (
-                    <span
-                      key={v}
-                      title={`${VERDICT_NAMES[v]}: ${percent(row[v])} of picks`}
-                      className="basis-0 rounded-xs"
-                      style={{ flexGrow: row[v], background: VERDICT_COLORS[v] }}
-                    />
-                  ))}
+                <span className="flex h-4 flex-1 gap-0.5 rounded-xs bg-zone">
+                  {TIERS.map((tier) => {
+                    const wrong = mine.find((row) => row.tier === tier)?.wrong ?? 0;
+                    if (wrong === 0) return null;
+                    return (
+                      <span
+                        key={tier}
+                        title={`${TIER_NAMES[tier]}: ${percent(wrong)} of picks`}
+                        className="rounded-xs"
+                        style={{ width: `${wrong * 100}%`, background: TIER_COLORS[tier] }}
+                      />
+                    );
+                  })}
                 </span>
-                <span className="w-24 text-right tabular-nums">{percent(1 - row.right)} wrong</span>
+                <span className="w-24 text-right tabular-nums">
+                  {percent(mine[0]?.total ?? 0)} wrong
+                </span>
               </span>
             </button>
           </li>

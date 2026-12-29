@@ -3,9 +3,8 @@
 @import "@fontsource-variable/ibm-plex-sans";
 
 /*
- * One palette, always dark: it's the bottom of the sea. Colour is spent on a single question,
- * whether an answer was overpaid or underpaid, so nothing else gets any. The pair passes the
- * dataviz checks on this surface (colour-blind separation 13.5, contrast above 3:1).
+ * One palette, always dark: it's the bottom of the sea. Colour only ever means a tier, and the
+ * tiers wear Krillion's own colours, so nothing else gets any.
  */
 @theme {
   --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
@@ -16,9 +15,12 @@
   --color-line: #21435f;
   --color-ink: #e8f2f8;
   --color-muted: #9fb7c8;
-  --color-verdict-over: #f0705a;
-  --color-verdict-under: #17a5b8;
-  --color-verdict-right: #6d8aa3;
+  --color-tier-plankton: #8fa3c4;
+  --color-tier-tooclever: #ff9f43;
+  --color-tier-schooler: #4de3ff;
+  --color-tier-rare: #ff5252;
+  --color-tier-deepcut: #9d7bff;
+  --color-tier-krillion: #ffd166;
 
   /* The loading krill. Everything moves in whole pixels, like the sprite it is. */
   --animate-bob: bob 1.6s steps(1) infinite;

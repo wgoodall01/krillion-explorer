@@ -1,6 +1,7 @@
 import { useRows } from "../lib/data.ts";
-import { full, signed, TIER_NAMES, VERDICT_COLORS } from "../lib/format.ts";
+import { full, signed } from "../lib/format.ts";
 import { Judged } from "../lib/tiers.ts";
+import { TierLabel } from "../TierLabel.tsx";
 
 const COUNT = 8;
 
@@ -20,13 +21,11 @@ export function Extremes({ source }: { source: string }) {
       <List
         title="Most overpaid"
         note="Popular answers paid as if they were rare, by total points given away. Krillions are left out."
-        color={VERDICT_COLORS.over}
         rows={over.data}
       />
       <List
         title="Most underpaid"
         note="Rarer answers paid as if they were obvious, by total points withheld."
-        color={VERDICT_COLORS.under}
         rows={under.data}
       />
     </div>
@@ -36,20 +35,15 @@ export function Extremes({ source }: { source: string }) {
 function List({
   title,
   note,
-  color,
   rows,
 }: {
   title: string;
   note: string;
-  color: string;
   rows: readonly Judged[] | undefined;
 }) {
   return (
     <div>
-      <h3 className="flex items-center gap-2 text-lg font-semibold">
-        <span className="size-3 rounded-xs" style={{ background: color }} />
-        {title}
-      </h3>
+      <h3 className="text-lg font-semibold">{title}</h3>
       <p className="mt-1 text-sm text-muted">{note}</p>
       <ol className="mt-4">
         {rows?.map((a) => (
@@ -60,7 +54,7 @@ function List({
             <span className="min-w-0">
               {a.answer}
               <span className="block text-sm text-muted">
-                {TIER_NAMES[a.tier]}, picked like {TIER_NAMES[a.earned]}
+                <TierLabel tier={a.tier} />, picked like <TierLabel tier={a.earned} />
               </span>
             </span>
             <span className="shrink-0 text-right tabular-nums">

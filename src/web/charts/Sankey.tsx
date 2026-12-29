@@ -1,17 +1,19 @@
 import { Tier, TIERS } from "../../api/tables.schema.ts";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { z } from "zod";
 import { useRows } from "../lib/data.ts";
 import {
   compact,
   full,
   percent,
+  TIER_COLORS,
+  TIER_ICONS,
   TIER_NAMES,
-  VERDICT_COLORS,
   VERDICT_NAMES,
 } from "../lib/format.ts";
 import { useWidth } from "../lib/hooks.ts";
 import { POINTS, Verdict } from "../lib/tiers.ts";
+import { TierLabel } from "../TierLabel.tsx";
 import { type At, Tooltip } from "./Tooltip.tsx";
 
 const HEIGHT = 520;
@@ -90,6 +92,7 @@ export function Sankey({
   onSelect: (flow: string | null) => void;
 }) {
   const [box, width] = useWidth<HTMLDivElement>();
+  const id = useId();
   const [hover, setHover] = useState<{ flow: Ribbon; at: At } | null>(null);
   const flows = useRows(
     Flow,
@@ -103,7 +106,7 @@ export function Sankey({
      FROM sized GROUP BY tier, earned, verdict`,
   );
   const { left, right, ribbons } = layout(flows.data ?? []);
-  const margin = width < 560 ? 84 : 132;
+  const margin = width < 560 ? 104 : 140;
   const x0 = margin + NODE + 2;
   const x1 = width - margin - NODE - 2;
   const mid = (x0 + x1) / 2;
@@ -126,6 +129,20 @@ export function Sankey({
           <text x={width - margin} y={14} className="fill-muted text-sm">
             Players say
           </text>
+          <defs>
+            {ribbons.map((f) => (
+              <linearGradient
+                key={keyOf(f)}
+                id={`${id}-${keyOf(f)}`}
+                gradientUnits="userSpaceOnUse"
+                x1={x0}
+                x2={x1}
+              >
+                <stop offset="0.15" stopColor={TIER_COLORS[f.from]} />
+                <stop offset="0.85" stopColor={TIER_COLORS[f.to]} />
+              </linearGradient>
+            ))}
+          </defs>
           {ribbons.map((f) => {
             const key = keyOf(f);
             const h = Math.max(f.height, 1);
@@ -135,14 +152,16 @@ export function Sankey({
               <path
                 key={key}
                 d={`M${x0},${f.y0} C${mid},${f.y0} ${mid},${f.y1} ${x1},${f.y1} v${h} C${mid},${f.y1 + h} ${mid},${f.y0 + h} ${x0},${f.y0 + h} Z`}
-                fill={VERDICT_COLORS[f.verdict]}
+                fill={`url(#${id}-${key})`}
                 // Ribbons cross, so they have to be see-through; the hairline keeps the thin
                 // ones findable and widens their hit area.
-                stroke={VERDICT_COLORS[f.verdict]}
+                stroke={TIER_COLORS[f.from]}
                 strokeWidth={h < 4 ? 3 : 0}
                 strokeOpacity={0.01}
                 className="cursor-pointer outline-none transition-[fill-opacity] duration-150 focus-visible:stroke-ink focus-visible:[stroke-opacity:1]"
-                fillOpacity={active === null ? 0.72 : active === key ? 0.95 : 0.2}
+                fillOpacity={
+                  active === key ? 0.95 : active !== null ? 0.12 : f.from === f.to ? 0.35 : 0.75
+                }
                 role="button"
                 tabIndex={0}
                 aria-pressed={selected === key}
@@ -166,9 +185,18 @@ export function Sankey({
           {left.map((n) => (
             <g key={n.tier}>
               <NodeBar x={margin} node={n} />
-              <text x={margin - 10} y={n.y + n.height / 2} textAnchor="end" className="fill-ink">
-                <tspan className="font-semibold">{TIER_NAMES[n.tier]}</tspan>
-                <tspan x={margin - 10} dy="1.25em" className="fill-muted text-sm">
+              <image
+                href={TIER_ICONS[n.tier]}
+                x={margin - 32}
+                y={n.y + n.height / 2 - 14}
+                width={24}
+                height={24}
+              />
+              <text x={margin - 36} y={n.y + n.height / 2} textAnchor="end">
+                <tspan className="font-semibold" fill={TIER_COLORS[n.tier]}>
+                  {TIER_NAMES[n.tier]}
+                </tspan>
+                <tspan x={margin - 36} dy="1.25em" className="fill-muted text-sm">
                   {n.total ? `${percent(n.wrong)} wrong` : "none"}
                 </tspan>
               </text>
@@ -177,9 +205,18 @@ export function Sankey({
           {right.map((n) => (
             <g key={n.tier}>
               <NodeBar x={width - margin - NODE} node={n} />
-              <text x={width - margin + 10} y={n.y + n.height / 2} className="fill-ink">
-                <tspan className="font-semibold">{TIER_NAMES[n.tier]}</tspan>
-                <tspan x={width - margin + 10} dy="1.25em" className="fill-muted text-sm">
+              <image
+                href={TIER_ICONS[n.tier]}
+                x={width - margin + 8}
+                y={n.y + n.height / 2 - 14}
+                width={24}
+                height={24}
+              />
+              <text x={width - margin + 36} y={n.y + n.height / 2}>
+                <tspan className="font-semibold" fill={TIER_COLORS[n.tier]}>
+                  {TIER_NAMES[n.tier]}
+                </tspan>
+                <tspan x={width - margin + 36} dy="1.25em" className="fill-muted text-sm">
                   {/* With tiers forced to one height, the right-hand sizes don't measure anything. */}
                   {byPicks && `${compact(n.total)} picks`}
                 </tspan>
@@ -191,9 +228,14 @@ export function Sankey({
       {hover && (
         <Tooltip at={hover.at} width={width}>
           <p className="font-semibold">
-            {hover.flow.from === hover.flow.to
-              ? `${TIER_NAMES[hover.flow.from]}, rightly`
-              : `${TIER_NAMES[hover.flow.from]}, but picked like ${TIER_NAMES[hover.flow.to]}`}
+            <TierLabel tier={hover.flow.from} />
+            {hover.flow.from === hover.flow.to ? (
+              ", rightly"
+            ) : (
+              <>
+                , but picked like <TierLabel tier={hover.flow.to} />
+              </>
+            )}
           </p>
           <p className="text-muted">
             {full(hover.flow.answers)} {hover.flow.answers === 1 ? "answer" : "answers"},{" "}
@@ -220,7 +262,7 @@ function NodeBar({ x, node }: { x: number; node: Node }) {
       width={NODE}
       height={Math.max(node.height, 1)}
       rx={Math.min(2, node.height / 2)}
-      className="fill-ink"
+      fill={TIER_COLORS[node.tier]}
     />
   );
 }

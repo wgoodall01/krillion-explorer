@@ -2,8 +2,9 @@ import { type QuestionRow, Tier } from "../../api/tables.schema.ts";
 import { useDeferredValue, useState } from "react";
 import { z } from "zod";
 import { useRows } from "../lib/data.ts";
-import { full, signed, TIER_NAMES, VERDICT_COLORS } from "../lib/format.ts";
+import { full, signed } from "../lib/format.ts";
 import { Judged } from "../lib/tiers.ts";
+import { TierLabel } from "../TierLabel.tsx";
 
 const PAGE = 50;
 /** `total` is how many rows match in all, whatever the limit. */
@@ -59,9 +60,14 @@ export function AnswerTable({
             onClick={onClearFlow}
             className="cursor-pointer rounded-md border border-line px-3 hover:bg-raised"
           >
-            {from === to
-              ? `${TIER_NAMES[from]}, rightly`
-              : `${TIER_NAMES[from]}, picked like ${TIER_NAMES[to]}`}{" "}
+            <TierLabel tier={from} />
+            {from === to ? (
+              ", rightly "
+            ) : (
+              <>
+                , picked like <TierLabel tier={to} />{" "}
+              </>
+            )}
             <span aria-hidden>×</span>
             <span className="sr-only">(clear filter)</span>
           </button>
@@ -93,17 +99,13 @@ export function AnswerTable({
                     {questions.find((q) => q.id === a.id)?.text}
                   </span>
                 </td>
-                <td>{TIER_NAMES[a.tier]}</td>
-                <td>{TIER_NAMES[a.earned]}</td>
-                <td className="text-right whitespace-nowrap tabular-nums">
-                  {a.bonus !== 0 && (
-                    <span
-                      className="mr-2 inline-block size-2.5 rounded-xs"
-                      style={{ background: VERDICT_COLORS[a.verdict] }}
-                    />
-                  )}
-                  {signed(a.bonus)}
+                <td>
+                  <TierLabel tier={a.tier} />
                 </td>
+                <td>
+                  <TierLabel tier={a.earned} />
+                </td>
+                <td className="text-right whitespace-nowrap tabular-nums">{signed(a.bonus)}</td>
                 <td className="text-right tabular-nums">{full(a.players)}</td>
               </tr>
             ))}
