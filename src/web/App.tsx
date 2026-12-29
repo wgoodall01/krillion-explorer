@@ -162,7 +162,8 @@ function Report({
         <p className="mt-4 max-w-2xl text-muted">
           Every answer, in the column of the tier Krillion gave it and at the depth its picks put
           it. Its color is the tier those picks earned, so a dot that doesn't match its column is in
-          the wrong one. {!question && "Each column has a strip for every question, 1 to 7."}
+          the wrong one. The exception is yellow at one pick or none: any of those could have been
+          the Krillion. {!question && "Each column has a strip for every question, 1 to 7."}
         </p>
       </div>
 

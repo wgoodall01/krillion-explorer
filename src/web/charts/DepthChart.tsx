@@ -12,6 +12,12 @@ const TOP = 64;
 const LEFT = 48;
 /** How close the pointer has to be to a dot, in pixels. */
 const REACH = 24;
+/**
+ * Picked this little, an answer is as rare as any Krillion. Often thousands tie, and the one that
+ * `judge` settles on is arbitrary, so the chart gives them all the Krillion's colour.
+ */
+const RAREST = 1;
+const KRILLION = TIERS.indexOf("krillion");
 
 /** log10, with room below 1 for the answers nobody picked. */
 const depth = (players: number) => (players === 0 ? -0.5 : Math.log10(players));
@@ -20,7 +26,7 @@ const depth = (players: number) => (players === 0 ? -0.5 : Math.log10(players));
  * Answers, sunk to the depth their picks put them at. Columns are Krillion's tiers, with a
  * strip in each for every question, and a dot's colour is the tier its picks earned. The lit box
  * in a strip is where that tier belongs if it follows the question's picks, so every dot outside
- * its strip's box is in the wrong tier, and the wrong colour for its column.
+ * its strip's box is in the wrong tier. The rarest answers are the exception: see `RAREST`.
  */
 export function DepthChart({
   source,
@@ -103,7 +109,7 @@ function layout(answers: Answers, width: number, flow: string | null) {
   const most = players.reduce((a, b) => Math.max(a, b), 1);
   const least = players.reduce((a, b) => Math.min(a, b), most);
   const scale = scaleLinear()
-    .domain([depth(most) + 0.15, depth(least) - 0.2])
+    .domain([depth(most) + 0.15, depth(least) - (least === 0 ? 0.05 : 0.2)])
     .range([TOP, bottom]);
 
   const column = (width - LEFT) / (tiers.length || 1);
@@ -119,13 +125,13 @@ function layout(answers: Answers, width: number, flow: string | null) {
   const x = new Float32Array(length);
   const y = new Float32Array(length);
   const lit = new Uint8Array(length);
-  // Where each earned tier's answers start and stop, for each question.
+  // Where each colour's answers start and stop, for each question.
   const tops = new Float32Array(tiers.length * lanes.length).fill(Infinity);
   const bottoms = new Float32Array(tiers.length * lanes.length).fill(-Infinity);
 
   for (let i = 0; i < length; i++) {
     const t = tiers.indexOf(tier[i] ?? 0);
-    const e = tiers.indexOf(earned[i] ?? 0);
+    const e = tiers.indexOf((players[i] ?? 0) <= RAREST ? KRILLION : (earned[i] ?? 0));
     const l = lanes.indexOf(id[i] ?? 0);
     const at = scale(depth(players[i] ?? 0));
     const zone = l * tiers.length + e;
@@ -133,10 +139,8 @@ function layout(answers: Answers, width: number, flow: string | null) {
     bottoms[zone] = Math.max(bottoms[zone] ?? -Infinity, at);
 
     x[i] = left(t, 0.08 + l + 0.84 * (across[i] ?? 0));
-    // Unpicked answers would be one flat line, so they get a little height, kept to the side
-    // of the zone edge they belong on.
-    const raise = players[i] === 0 ? 3 + 11 * (lift[i] ?? 0) : 0;
-    y[i] = at + (TIERS[earned[i] ?? 0] === "krillion" ? raise / 2 : -raise);
+    // Unpicked answers would be one flat line, so they get a little height.
+    y[i] = at - (players[i] === 0 ? 3 + 11 * (lift[i] ?? 0) : 0);
     lit[i] = flow === null || flow === `${TIERS[tier[i] ?? 0]}.${TIERS[earned[i] ?? 0]}` ? 1 : 0;
 
     const c = (((t === e ? 0 : tiers.length) + e) * tiers.length + t) * lanes.length + l;
@@ -154,13 +158,16 @@ function layout(answers: Answers, width: number, flow: string | null) {
   }
 
   const zones = lanes.flatMap((question, l) => {
-    const runs = tiers.map((t, i) => ({
-      key: `${question}.${t}`,
-      color: TIER_COLORS[TIERS[t] ?? "plankton"],
-      x: left(i, l),
-      top: tops[l * tiers.length + i] ?? 0,
-      bottom: bottoms[l * tiers.length + i] ?? 0,
-    }));
+    const runs = tiers
+      .map((t, i) => ({
+        key: `${question}.${t}`,
+        color: TIER_COLORS[TIERS[t] ?? "plankton"],
+        x: left(i, l),
+        top: tops[l * tiers.length + i] ?? Infinity,
+        bottom: bottoms[l * tiers.length + i] ?? -Infinity,
+      }))
+      .filter((run) => run.top <= run.bottom);
+    const tied = (bottoms[(l + 1) * tiers.length - 1] ?? 0) >= scale(depth(RAREST));
     // Each zone is a run of answers, and the line between two falls halfway.
     for (const [i, run] of runs.entries()) {
       const below = runs[i + 1];
@@ -168,7 +175,11 @@ function layout(answers: Answers, width: number, flow: string | null) {
       else run.bottom = bottom;
       if (i === 0) run.top = TOP;
     }
-    return runs.filter((run) => Number.isFinite(run.top) && Number.isFinite(run.bottom));
+    // Any of the rarest could have been the Krillion, but only one can be, so the tier above is
+    // right for them too.
+    const above = runs.at(-2);
+    if (tied && above) above.bottom = bottom;
+    return runs;
   });
 
   return {
@@ -351,6 +362,7 @@ function Details({
   const tier = TIERS[answers.tier[dot] ?? 0];
   const earned = TIERS[answers.earned[dot] ?? 0];
   const bonus = answers.bonus[dot] ?? 0;
+  const players = answers.players[dot] ?? 0;
   if (!tier || !earned) return null;
   return (
     <>
@@ -361,11 +373,15 @@ function Details({
         </p>
       )}
       <p className="text-muted">
-        {full(answers.players[dot] ?? 0)} picks, no. {full(answers.rank[dot] ?? 0)}
+        {full(players)} {players === 1 ? "pick" : "picks"}, no. {full(answers.rank[dot] ?? 0)}
       </p>
       <p className="text-muted">
         <TierLabel tier={tier} />
-        {bonus === 0 ? (
+        {players <= RAREST && tier !== "krillion" ? (
+          <>
+            , but as rare as any <TierLabel tier="krillion" />
+          </>
+        ) : bonus === 0 ? (
           ", rightly"
         ) : (
           <>
