@@ -209,10 +209,16 @@ export class Deriver extends DurableObject<Env> {
 
   /** The file, or `null` if there's no snapshot at `until`. */
   async run(table: DerivedTable, period: Period): Promise<ArrayBuffer | null> {
-    this._result ??= this._derive(table, period).finally(() => {
-      // Once it's served it's in the cache. If it failed, or it was too early, ask again.
-      this._result = null;
-    });
+    if (!this._result) {
+      const result = this._derive(table, period);
+      this._result = result;
+      // A finished table never changes, so keep it for as long as we're in memory: the cache in
+      // front may miss again. If it failed, or the snapshot wasn't in yet, look again next time.
+      const forget = () => {
+        this._result = null;
+      };
+      result.then((file) => file ?? forget(), forget);
+    }
     return this._result;
   }
 
