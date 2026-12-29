@@ -19,13 +19,13 @@ export function Extremes({ source }: { source: string }) {
   return (
     <div className="grid gap-x-12 gap-y-12 md:grid-cols-2">
       <List
-        title="Most overpaid"
-        note="Popular answers paid as if they were rare, by total points given away. Krillions are left out."
+        title="Most overrated"
+        note="Popular answers rated as if they were rare, by total points given away. Krillions are left out."
         rows={over.data}
       />
       <List
-        title="Most underpaid"
-        note="Rarer answers paid as if they were obvious, by total points withheld."
+        title="Most underrated"
+        note="Rarer answers rated as if they were obvious, by total points withheld."
         rows={under.data}
       />
     </div>

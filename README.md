@@ -1,6 +1,6 @@
 # Krillion Explorer
 
-[Krillion](https://krillion.io) is a daily quiz that pays more for rarer answers, but it decides
+[Krillion](https://krillion.io) is a daily quiz that awards more points for rarer answers, but it decides
 what's rare without counting. This takes an hourly snapshot of every answer, its tier and how
 many people picked it, and shows how often the tiers and the picks disagree.
 

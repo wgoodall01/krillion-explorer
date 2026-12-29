@@ -30,8 +30,6 @@ const Summary = z.object({
   picks: z.number(),
   answers: z.number(),
   unpicked: z.number(),
-  /** Points the average pick got beyond what popularity earned. */
-  bonus: z.number(),
 });
 
 export function App() {
@@ -125,8 +123,7 @@ function Report({
     Summary,
     `SELECT sum(players) FILTER (verdict <> 'right') / sum(players)::DOUBLE AS picks,
        count(*) FILTER (verdict <> 'right') / count(*) AS answers,
-       count(*) FILTER (players = 0) AS unpicked,
-       sum(bonus * players::DOUBLE) / sum(players) AS bonus
+       count(*) FILTER (players = 0) AS unpicked
      FROM ${source}`,
   );
   const [total] = summary.data ?? [];
@@ -141,9 +138,9 @@ function Report({
           {percent(total.picks)} of picks were scored in the wrong tier
         </h1>
         <p className="mt-5 max-w-2xl text-lg text-muted">
-          Krillion pays more for rarer answers, but it decides what's rare without counting. Here
-          its tiers are dealt out again by how many people picked each answer, keeping every tier
-          the same size. {payline(total.bonus)}
+          Krillion awards more points for rarer answers. But as far as we can tell, what counts as
+          "rare" is almost completely arbitrary. Let's take a dive into the data to see what each
+          answer actually should have earned, given how many people picked it.
         </p>
       </section>
 
@@ -168,7 +165,10 @@ function Report({
 
       <Robberies source={source} questions={questions} />
 
-      <Section title="Where each tier's answers belong">
+      <Section
+        title="Where each tier's answers belong"
+        intro="Krillion's tiers on the left. On the right, the same tiers at the same sizes, handed out by number of picks instead."
+      >
         <Select
           label="Size by"
           value={byPicks ? "" : "tier"}
@@ -249,12 +249,6 @@ function Report({
       </footer>
     </main>
   );
-}
-
-function payline(bonus: number): string {
-  const points = Math.abs(bonus).toFixed(1);
-  if (points === "0.0") return "On average, the points come out even.";
-  return `The average pick earned ${points} points ${bonus > 0 ? "more" : "less"} than its popularity deserved.`;
 }
 
 /** The selected ribbon, which both the depth chart and the table follow. */

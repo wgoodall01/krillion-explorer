@@ -17,9 +17,9 @@ export const TIER_NAMES: Record<Tier, string> = {
 };
 
 export const VERDICT_NAMES: Record<Verdict, string> = {
-  over: "Overpaid",
+  over: "Overrated",
   right: "Right tier",
-  under: "Underpaid",
+  under: "Underrated",
 };
 
 /** Krillion's colours. CSS custom properties, defined in styles.css. */

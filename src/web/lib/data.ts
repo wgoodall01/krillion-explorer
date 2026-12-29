@@ -86,7 +86,7 @@ export function useAnswers(source: string) {
         earned: table.numbers("earned"),
         players: table.numbers("players"),
         rank: table.numbers("rank"),
-        /** Points scored beyond what its picks earned: above 0 is overpaid. */
+        /** Points scored beyond what its picks earned: above 0 is overrated. */
         bonus: table.numbers("bonus"),
         across: table.numbers("across"),
         lift: table.numbers("lift"),
