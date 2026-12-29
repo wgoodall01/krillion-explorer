@@ -117,7 +117,9 @@ export function AnswerTable({
                 >
                   <td>
                     {a.answer}
-                    <span className="block text-sm text-muted">{question?.text}</span>
+                    {id === null && (
+                      <span className="block text-sm text-muted">{question?.text}</span>
+                    )}
                   </td>
                   <td>
                     <TierLabel tier={a.tier} />
