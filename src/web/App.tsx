@@ -14,6 +14,8 @@ import { Extremes } from "./sections/Extremes.tsx";
 import { Krillions } from "./sections/Krillions.tsx";
 import { QuestionBars } from "./sections/QuestionBars.tsx";
 import { QuestionCards } from "./sections/QuestionCards.tsx";
+import { Robberies } from "./sections/Robberies.tsx";
+import { Section } from "./Section.tsx";
 import { TierLabel } from "./TierLabel.tsx";
 
 const Question = z.object({
@@ -164,6 +166,8 @@ function Report({
         </p>
       </div>
 
+      <Robberies source={source} questions={questions} />
+
       <Section title="Where each tier's answers belong">
         <Select
           label="Size by"
@@ -266,26 +270,6 @@ function FlowChip({ flow, onClear }: { flow: string; onClear: () => void }) {
       <TierLabel tier={from} /> to <TierLabel tier={to} /> <span aria-hidden>×</span>
       <span className="sr-only">, show every answer</span>
     </button>
-  );
-}
-
-function Section({
-  title,
-  intro,
-  id,
-  children,
-}: {
-  title: string;
-  intro?: string;
-  id?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section id={id} className="scroll-mt-6 pt-20">
-      <h2 className="max-w-3xl text-4xl">{title}</h2>
-      {intro && <p className="mt-3 max-w-2xl text-muted">{intro}</p>}
-      <div className="mt-6">{children}</div>
-    </section>
   );
 }
 
