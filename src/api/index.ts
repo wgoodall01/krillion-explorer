@@ -17,7 +17,7 @@ const NO_STORE = "no-store";
 
 const app = new Hono<{ Bindings: Env }>().basePath("/api");
 
-// Everything here is public, so let other origins (DuckDB in a browser, a notebook) read it.
+// Everything here is public, so let other origins (a notebook, another site) read it.
 app.use(
   "*",
   cors({

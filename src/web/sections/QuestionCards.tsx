@@ -1,11 +1,7 @@
 import type { QuestionRow } from "../../api/tables.schema.ts";
 import { useEffect, useRef } from "react";
-import { z } from "zod";
-import { useRows } from "../lib/data.ts";
+import { type Source, useAnalysis } from "../lib/data.ts";
 import { percent } from "../lib/format.ts";
-
-/** `id` is null for all the questions together. */
-const Row = z.object({ id: z.number().nullable(), wrong: z.number() });
 
 /** Radio buttons in a row that scrolls sideways: every question, or just one. */
 export function QuestionCards({
@@ -14,17 +10,13 @@ export function QuestionCards({
   selected,
   onSelect,
 }: {
-  source: string;
+  source: Source;
   questions: readonly Pick<QuestionRow, "id" | "text">[];
   selected: number | null;
   onSelect: (id: number | null) => void;
 }) {
-  const rows = useRows(
-    Row,
-    `SELECT id,
-       coalesce(sum(players) FILTER (verdict <> 'right'), 0) / sum(players)::DOUBLE AS wrong
-     FROM ${source} GROUP BY ROLLUP (id)`,
-  );
+  const { data: summary } = useAnalysis("summary", source);
+  const { data: each } = useAnalysis("wrongByQuestion", source);
   const row = useRef<HTMLDivElement>(null);
 
   // The choice can come from a link or from further down the page, so bring its card into view.
@@ -47,7 +39,7 @@ export function QuestionCards({
       className="relative -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:-mx-6 sm:px-6"
     >
       {cards.map(({ id, text }) => {
-        const wrong = rows.data?.find((r) => r.id === id)?.wrong;
+        const wrong = id === null ? summary?.picks : each?.find((q) => q.id === id)?.total;
         return (
           <label
             key={id}

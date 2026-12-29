@@ -8,8 +8,8 @@ It's one Cloudflare Worker:
 
 - **`src/api`** is the Worker. A cron trigger wakes a Durable Object at 50 past every hour. It
   reads krillion.io, writes two Parquet files to R2 and lists them in D1.
-- **`src/web`** is the site. It runs DuckDB in the browser, and every chart is a SQL query over
-  those Parquet files.
+- **`src/web`** is the site. It downloads one snapshot's Parquet files at a time, and a Web Worker
+  decodes them and works everything out.
 
 The tier names, colors and icons (`src/web/icons`) are Krillion's. This is a fan project and isn't
 affiliated with it.
@@ -18,8 +18,7 @@ affiliated with it.
 
 ## Develop
 
-Tools come from [mise](https://mise.jdx.dev): Bun, Node and the DuckDB CLI. It also puts the
-project's own `cf`, `vite`, `vitest`, `drizzle-kit`, `oxlint`, `oxfmt` and `tsc` on your `PATH`.
+Tools come from [mise](https://mise.jdx.dev): Bun and Node. It also puts the project's own `cf`, `vite`, `vitest`, `drizzle-kit`, `oxlint`, `oxfmt` and `tsc` on your `PATH`.
 
 ```sh
 mise trust && mise install
@@ -88,8 +87,7 @@ extract/answer/dt=YYYY-MM-DD/fetch=HH_MM/answer.parquet
 `dt` and `fetch` are US Eastern, like the game. `question` is keyed by `(dt, id)`, and
 `answer.id` is the question's number. Files are never rewritten.
 
-To query it, download `krillion.sql` from the bottom of the site and run
-`duckdb -init krillion.sql`. It defines `question` and `answer` (each day's latest fetch),
+To query it, download `krillion.sql` from the bottom of the site, which says how to run it. It defines `question` and `answer` (each day's latest fetch),
 `question_all` and `answer_all` (every fetch), and `judged_all`:
 
 ```sql

@@ -1,7 +1,7 @@
-import { Tier, TIERS } from "../../api/tables.schema.ts";
+import { type Tier, TIERS } from "../../api/tables.schema.ts";
 import { useId, useState } from "react";
-import { z } from "zod";
-import { useRows } from "../lib/data.ts";
+import type { Flow } from "../lib/analysis.ts";
+import { type Source, useAnalysis } from "../lib/data.ts";
 import {
   compact,
   full,
@@ -12,7 +12,7 @@ import {
   VERDICT_NAMES,
 } from "../lib/format.ts";
 import { useWidth } from "../lib/hooks.ts";
-import { POINTS, Verdict } from "../lib/tiers.ts";
+import { POINTS } from "../lib/tiers.ts";
 import { CHEATING, EarnedLabel } from "../Cheating.tsx";
 import { TierLabel } from "../TierLabel.tsx";
 import { type At, Tooltip } from "./Tooltip.tsx";
@@ -22,19 +22,6 @@ const TOP = 34;
 const NODE = 10;
 /** Room for a label beside even the thinnest node. */
 const GAP = 36;
-
-/** Every answer Krillion put in `from` that its picks put in `to`. */
-const Flow = z.object({
-  from: Tier,
-  to: Tier,
-  verdict: Verdict,
-  value: z.number(),
-  answers: z.number(),
-  picks: z.number(),
-  /** The most-picked few. */
-  examples: z.string(),
-});
-type Flow = z.infer<typeof Flow>;
 
 type Node = { tier: Tier; y: number; height: number; total: number; wrong: number };
 type Ribbon = Flow & { y0: number; y1: number; height: number };
@@ -80,13 +67,15 @@ function layout(flows: readonly Flow[]) {
   return { left, right, ribbons };
 }
 
+const keyOf = (f: Flow) => `${f.from}.${f.to}`;
+
 export function Sankey({
   source,
   byPicks,
   selected,
   onSelect,
 }: {
-  source: string;
+  source: Source;
   /** Size ribbons by picks. Otherwise every tier gets the same height, shared by its answers. */
   byPicks: boolean;
   selected: string | null;
@@ -95,23 +84,12 @@ export function Sankey({
   const [box, width] = useWidth<HTMLDivElement>();
   const id = useId();
   const [hover, setHover] = useState<{ flow: Ribbon; at: At } | null>(null);
-  const flows = useRows(
-    Flow,
-    `WITH sized AS (
-       SELECT *, ${byPicks ? "players" : "1 / count(*) OVER (PARTITION BY tier)"} AS size
-       FROM ${source}
-     )
-     SELECT tier AS "from", earned AS "to", verdict, sum(size)::DOUBLE AS value,
-       count(*) AS answers, sum(players) AS picks,
-       array_to_string(arg_max(answer, players, 3), ', ') AS examples
-     FROM sized GROUP BY tier, earned, verdict`,
-  );
+  const flows = useAnalysis("flows", source, byPicks);
   const { left, right, ribbons } = layout(flows.data ?? []);
   const margin = width < 560 ? 104 : 140;
   const x0 = margin + NODE + 2;
   const x1 = width - margin - NODE - 2;
   const mid = (x0 + x1) / 2;
-  const keyOf = (f: Flow) => `${f.from}.${f.to}`;
   const active = hover ? keyOf(hover.flow) : selected;
 
   return (

@@ -1,32 +1,24 @@
-import { useRows } from "../lib/data.ts";
+import { type Source, useAnalysis } from "../lib/data.ts";
 import { full, signed } from "../lib/format.ts";
-import { Judged } from "../lib/tiers.ts";
+import type { Judged } from "../lib/tiers.ts";
 import { TierLabel } from "../TierLabel.tsx";
 
 const COUNT = 8;
 
 /** The most points handed out by mistake, and the most withheld. */
-export function Extremes({ source }: { source: string }) {
-  const over = useRows(
-    Judged,
-    `FROM ${source} WHERE verdict = 'over' AND tier <> 'krillion'
-     ORDER BY bonus * players::DOUBLE DESC LIMIT ${COUNT}`,
-  );
-  const under = useRows(
-    Judged,
-    `FROM ${source} WHERE verdict = 'under' ORDER BY bonus * players::DOUBLE LIMIT ${COUNT}`,
-  );
+export function Extremes({ source }: { source: Source }) {
+  const { data } = useAnalysis("extremes", source, COUNT);
   return (
     <div className="grid gap-x-12 gap-y-12 md:grid-cols-2">
       <List
         title="Most overrated"
         note="Popular answers rated as if they were rare, by total points given away. Krillions are left out."
-        rows={over.data}
+        rows={data?.over}
       />
       <List
         title="Most underrated"
         note="Rarer answers rated as if they were obvious, by total points withheld."
-        rows={under.data}
+        rows={data?.under}
       />
     </div>
   );

@@ -1,7 +1,7 @@
 import { TIERS } from "../../api/tables.schema.ts";
 import { scaleLinear } from "d3-scale";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type Answers, useAnswers } from "../lib/data.ts";
+import { type Answers, type Source, useAnswers } from "../lib/data.ts";
 import { compact, full, signed, TIER_COLORS, TIER_ICONS } from "../lib/format.ts";
 import { useWidth } from "../lib/hooks.ts";
 import { EarnedLabel } from "../Cheating.tsx";
@@ -38,7 +38,7 @@ export function DepthChart({
   questions,
   flow,
 }: {
-  source: string;
+  source: Source;
   questions: readonly { id: number; text: string }[];
   /** `from.to`, the tiers of the answers to pick out. */
   flow: string | null;

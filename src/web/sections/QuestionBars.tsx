@@ -1,9 +1,6 @@
-import { type QuestionRow, Tier, TIERS } from "../../api/tables.schema.ts";
-import { z } from "zod";
-import { useRows } from "../lib/data.ts";
+import type { QuestionRow } from "../../api/tables.schema.ts";
+import { type Source, useAnalysis } from "../lib/data.ts";
 import { compact, percent, TIER_COLORS, TIER_NAMES } from "../lib/format.ts";
-
-const Row = z.object({ id: z.number(), tier: Tier, wrong: z.number(), total: z.number() });
 
 /** The share of each question's picks that were in the wrong tier, by the tier they were in. */
 export function QuestionBars({
@@ -11,25 +8,15 @@ export function QuestionBars({
   questions,
   onSelect,
 }: {
-  source: string;
+  source: Source;
   questions: readonly Pick<QuestionRow, "id" | "text" | "answers" | "players">[];
   onSelect: (id: number) => void;
 }) {
-  const rows = useRows(
-    Row,
-    `WITH shares AS (
-       SELECT id, tier, coalesce(sum(players) FILTER (verdict <> 'right'), 0)
-         / sum(sum(players)) OVER (PARTITION BY id)::DOUBLE AS wrong
-       FROM ${source} GROUP BY id, tier
-     )
-     SELECT *, sum(wrong) OVER (PARTITION BY id) AS total FROM shares ORDER BY total DESC, id`,
-  );
-  const ids = [...new Set(rows.data?.map((row) => row.id))];
+  const { data } = useAnalysis("wrongByQuestion", source);
   return (
     <ul>
-      {ids.map((id) => {
+      {data?.map(({ id, total, tiers }) => {
         const q = questions.find((x) => x.id === id);
-        const mine = rows.data?.filter((row) => row.id === id) ?? [];
         return (
           <li key={id} className="border-t border-line last:border-b">
             <button
@@ -45,8 +32,7 @@ export function QuestionBars({
               </span>
               <span className="flex items-center gap-4">
                 <span className="flex h-4 flex-1 gap-0.5 rounded-xs bg-zone">
-                  {TIERS.map((tier) => {
-                    const wrong = mine.find((row) => row.tier === tier)?.wrong ?? 0;
+                  {tiers.map(({ tier, wrong }) => {
                     if (wrong === 0) return null;
                     return (
                       <span
@@ -58,9 +44,7 @@ export function QuestionBars({
                     );
                   })}
                 </span>
-                <span className="w-24 text-right tabular-nums">
-                  {percent(mine[0]?.total ?? 0)} wrong
-                </span>
+                <span className="w-24 text-right tabular-nums">{percent(total)} wrong</span>
               </span>
             </button>
           </li>

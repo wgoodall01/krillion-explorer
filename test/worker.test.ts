@@ -1,21 +1,17 @@
-import { zstdDecompressSync } from "node:zlib";
 import { reset, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
-import { parquetReadObjects } from "hyparquet";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrate } from "../src/api/db/client.ts";
 import { partitionFor } from "../src/api/time.ts";
+import { readParquet } from "../src/web/lib/parquet.ts";
 import { fakeKrillion } from "./fake_krillion.ts";
-
-/** Native zstd: `hyparquet-compressors` compiles WASM on import, which workerd forbids. */
-const compressors = { ZSTD: (input: Uint8Array) => new Uint8Array(zstdDecompressSync(input)) };
 
 const today = () => partitionFor(new Date()).dt;
 const stub = () => exports.Fetcher.getByName("krillion");
 const get = (path: string, init?: RequestInit) =>
   exports.default.fetch(new Request(`https://x.test/api/${path}`, init));
-const rows = async (path: string) =>
-  parquetReadObjects({ file: await (await get(path)).arrayBuffer(), compressors });
+/** Read the way the site does. */
+const rows = async (path: string) => readParquet(await (await get(path)).arrayBuffer());
 const trigger = (token = "test-token") =>
   get("admin/fetch", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
 const pendingAlarm = () => runInDurableObject(stub(), (_, state) => state.storage.getAlarm());

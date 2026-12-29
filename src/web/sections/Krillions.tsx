@@ -1,18 +1,17 @@
 import type { QuestionRow } from "../../api/tables.schema.ts";
 import { CheatingMark } from "../Cheating.tsx";
-import { useRows } from "../lib/data.ts";
+import { type Source, useAnalysis } from "../lib/data.ts";
 import { full, ordinal, TIER_ICONS } from "../lib/format.ts";
-import { Judged } from "../lib/tiers.ts";
 
 /** Each question's one 100-point answer, and how many answers were picked less. */
 export function Krillions({
   source,
   questions,
 }: {
-  source: string;
+  source: Source;
   questions: readonly Pick<QuestionRow, "id" | "text" | "answers" | "players">[];
 }) {
-  const rows = useRows(Judged, `FROM ${source} WHERE tier = 'krillion' ORDER BY id`);
+  const rows = useAnalysis("krillions", source);
   return (
     <>
       <p className="mb-6 max-w-2xl text-muted">

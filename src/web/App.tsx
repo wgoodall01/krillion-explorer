@@ -1,17 +1,25 @@
 import type { ReactNode } from "react";
-import { z } from "zod";
 import { Tier } from "../api/tables.schema.ts";
 import { DepthChart } from "./charts/DepthChart.tsx";
 import { Sankey } from "./charts/Sankey.tsx";
-import { type Snapshot, useRows, useSnapshots, today, useJudged, parquet } from "./lib/data.ts";
+import {
+  type Question,
+  type Snapshot,
+  type Source,
+  today,
+  useAnalysis,
+  useJudged,
+  useQuestions,
+  useSnapshots,
+} from "./lib/data.ts";
 import { compact, dayLabel, percent, timeLabel } from "./lib/format.ts";
 import { CheatingNote, EarnedLabel } from "./Cheating.tsx";
 import { useParam } from "./lib/hooks.ts";
 import { ErrorDetail } from "./ErrorDetail.tsx";
 import { Loader } from "./Loader.tsx";
-import { Advanced } from "./sections/Advanced.tsx";
 import { AnswerTable } from "./sections/AnswerTable.tsx";
 import { Changes } from "./sections/Changes.tsx";
+import { Download } from "./sections/Download.tsx";
 import { Extremes } from "./sections/Extremes.tsx";
 import { Krillions } from "./sections/Krillions.tsx";
 import { QuestionBars } from "./sections/QuestionBars.tsx";
@@ -20,20 +28,6 @@ import { Robberies } from "./sections/Robberies.tsx";
 import { Section } from "./Section.tsx";
 import { Select } from "./Select.tsx";
 import { TierLabel } from "./TierLabel.tsx";
-
-const Question = z.object({
-  id: z.number(),
-  text: z.string(),
-  answers: z.number(),
-  players: z.number(),
-});
-
-const Summary = z.object({
-  /** The share of picks, and of distinct answers, in the wrong tier. */
-  picks: z.number(),
-  answers: z.number(),
-  unpicked: z.number(),
-});
 
 export function App() {
   const snapshots = useSnapshots();
@@ -86,7 +80,7 @@ export function App() {
 
 function Day({ snapshot, first }: { snapshot: Snapshot; first: Snapshot }) {
   const table = useJudged(snapshot);
-  const questions = useRows(Question, `FROM ${parquet(snapshot.question)} ORDER BY id`);
+  const questions = useQuestions(snapshot);
   if (table.isError || questions.isError) {
     return (
       <Notice error={table.error ?? questions.error}>
@@ -97,7 +91,7 @@ function Day({ snapshot, first }: { snapshot: Snapshot; first: Snapshot }) {
   if (!table.data || !questions.data) return <Loader label="loading data..." />;
   return (
     <Report
-      table={table.data}
+      url={table.data}
       stale={table.isPlaceholderData}
       questions={questions.data}
       snapshot={snapshot}
@@ -107,17 +101,17 @@ function Day({ snapshot, first }: { snapshot: Snapshot; first: Snapshot }) {
 }
 
 function Report({
-  table,
+  url,
   stale,
   questions,
   snapshot,
   first,
 }: {
-  /** The snapshot, as a local DuckDB table. */
-  table: string;
+  /** The snapshot, by its answers' URL. */
+  url: string;
   /** Still showing the last snapshot while this one loads. */
   stale: boolean;
-  questions: z.infer<typeof Question>[];
+  questions: Question[];
   snapshot: Snapshot;
   first: Snapshot;
 }) {
@@ -126,18 +120,11 @@ function Report({
   const [flow, setFlow] = useParam("flow");
 
   const question = questions.find((x) => String(x.id) === q);
-  const only = (id: number) => `(FROM ${table} WHERE id = ${id})`;
-  const source = question ? only(question.id) : table;
+  const everything: Source = { url, id: null };
+  const source: Source = { url, id: question?.id ?? null };
   const byPicks = size !== "tier";
 
-  const summary = useRows(
-    Summary,
-    `SELECT sum(players) FILTER (verdict <> 'right') / sum(players)::DOUBLE AS picks,
-       count(*) FILTER (verdict <> 'right') / count(*) AS answers,
-       count(*) FILTER (players = 0) AS unpicked
-     FROM ${source}`,
-  );
-  const [total] = summary.data ?? [];
+  const { data: total } = useAnalysis("summary", source);
   if (!total) return <Loader label="loading data..." />;
 
   return (
@@ -157,7 +144,7 @@ function Report({
 
       <div id="depth" className="scroll-mt-4">
         <QuestionCards
-          source={table}
+          source={everything}
           questions={questions}
           selected={question?.id ?? null}
           onSelect={(id) => setQ(id === null ? null : String(id))}
@@ -213,7 +200,7 @@ function Report({
           intro="The share of each question's picks that landed in the wrong tier, by the tier Krillion gave them."
         >
           <QuestionBars
-            source={table}
+            source={everything}
             questions={questions}
             onSelect={(id) => {
               setQ(String(id));
@@ -237,7 +224,7 @@ function Report({
 
       <Section title="Every answer" id="answers">
         <AnswerTable
-          source={table}
+          url={url}
           questions={questions}
           selected={question?.id ?? null}
           flow={flow}
@@ -245,11 +232,8 @@ function Report({
         />
       </Section>
 
-      <Section
-        title="Advanced: ask your own questions"
-        intro="This page is a DuckDB session reading public Parquet files, and everything above is a query against it. Use it here, or take it home."
-      >
-        <Advanced />
+      <Section title="Want to see for yourself?" intro="Explore the data in DuckDB.">
+        <Download />
       </Section>
 
       <footer className="space-y-4 pt-20 text-sm text-muted">
