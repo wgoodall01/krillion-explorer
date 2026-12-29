@@ -20,6 +20,7 @@ import { AnswerTable } from "./sections/AnswerTable.tsx";
 import { Changes } from "./sections/Changes.tsx";
 import { Download } from "./sections/Download.tsx";
 import { Extremes } from "./sections/Extremes.tsx";
+import { Hours } from "./sections/Hours.tsx";
 import { Krillions } from "./sections/Krillions.tsx";
 import { QuestionBars } from "./sections/QuestionBars.tsx";
 import { QuestionCards } from "./sections/QuestionCards.tsx";
@@ -72,20 +73,18 @@ export function App() {
           />
         </div>
       </header>
-      <Day snapshot={snapshot} first={ofDay.at(-1) ?? snapshot} />
+      <Day snapshot={snapshot} />
     </>
   );
 }
 
-function Day({ snapshot, first }: { snapshot: Snapshot; first: Snapshot }) {
+function Day({ snapshot }: { snapshot: Snapshot }) {
   const loaded = useSnapshot(snapshot);
   if (loaded.isError) {
     return <Notice error={loaded.error}>Couldn't load this snapshot. Reload to try again.</Notice>;
   }
   if (!loaded.data) return <Loader label="loading data..." />;
-  return (
-    <Report {...loaded.data} stale={loaded.isPlaceholderData} snapshot={snapshot} first={first} />
-  );
+  return <Report {...loaded.data} stale={loaded.isPlaceholderData} snapshot={snapshot} />;
 }
 
 function Report({
@@ -94,12 +93,10 @@ function Report({
   seed,
   stale,
   snapshot,
-  first,
 }: Loaded & {
   /** Still showing the last snapshot while this one loads. */
   stale: boolean;
   snapshot: Snapshot;
-  first: Snapshot;
 }) {
   const [q, setQ] = useParam("q");
   const [size, setSize] = useParam("size");
@@ -204,8 +201,12 @@ function Report({
         <Extremes source={source} />
       </Section>
 
+      <Section title="Does it matter when you play?">
+        <Hours snapshot={snapshot} question={question?.id ?? null} questions={questions} />
+      </Section>
+
       <Section title="Do tiers change during the day?">
-        <Changes first={first} latest={snapshot} />
+        <Changes snapshot={snapshot} />
       </Section>
 
       <Section title="Every answer" id="answers">

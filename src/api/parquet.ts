@@ -1,4 +1,5 @@
-import { constants, zstdCompressSync } from "node:zlib";
+import { constants, zstdCompressSync, zstdDecompressSync } from "node:zlib";
+import { parquetRead } from "hyparquet";
 import { type ColumnSource, parquetWriteBuffer } from "hyparquet-writer";
 import type { AnswerRow, QuestionRow } from "./tables.schema.ts";
 
@@ -76,12 +77,12 @@ export function questionsToParquet(rows: readonly QuestionRow[]): ArrayBuffer {
   );
 }
 
-type IndexColumn<Row> = { [K in keyof Row & string]: [K, "STRING" | "INT32"] }[keyof Row & string];
+type Column<Row> = { [K in keyof Row & string]: [K, "STRING" | "INT32"] }[keyof Row & string];
 
-/** Any small table out of D1, compressed for speed. */
-export function indexToParquet<Row extends Record<string, string | number | null>>(
+/** Any small table, compressed for speed. */
+export function toParquet<Row extends Record<string, string | number | null>>(
   rows: readonly Row[],
-  columns: readonly IndexColumn<Row>[],
+  columns: readonly Column<Row>[],
 ): ArrayBuffer {
   return write(
     columns.map(([name, type]) => ({ name, type, data: rows.map((r) => r[name] ?? null) })),
@@ -90,6 +91,21 @@ export function indexToParquet<Row extends Record<string, string | number | null
 }
 
 /** Code-unit order: deterministic, and what puts shared prefixes next to each other. */
-function compare(a: string, b: string): number {
+export function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Columns of one of our files as plain arrays, which take far less memory than rows. */
+export async function readColumns(file: ArrayBuffer, columns: readonly string[]) {
+  const read: Record<string, unknown[]> = {};
+  await parquetRead({
+    file,
+    columns: [...columns],
+    compressors: { ZSTD: (input) => new Uint8Array(zstdDecompressSync(input)) },
+    onChunk: ({ columnName, columnData }) => {
+      const chunk = Array.isArray(columnData) ? columnData : Array.from<unknown>(columnData);
+      read[columnName] = read[columnName]?.concat(chunk) ?? chunk;
+    },
+  });
+  return read;
 }

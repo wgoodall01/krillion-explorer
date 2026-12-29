@@ -73,16 +73,23 @@ Both attempts are rows in `fetches`.
 
 Everything is public, with no authentication and CORS open.
 
-| Path                   | What                                      | Cached |
-| ---------------------- | ----------------------------------------- | ------ |
-| `/api/files.parquet`   | Every file in the bucket                  | No     |
-| `/api/fetches.parquet` | Every attempt to fetch, and how it went   | No     |
-| `/api/data/<filename>` | One file, byte for byte. Supports `Range` | A year |
+| Path                           | What                                        | Cached  |
+| ------------------------------ | ------------------------------------------- | ------- |
+| `/api/files.parquet`           | Every file in the bucket                    | No      |
+| `/api/fetches.parquet`         | Every attempt to fetch, and how it went     | No      |
+| `/api/derived/<table>.parquet` | A day so far, worked out from its snapshots | 4 hours |
+| `/api/data/<filename>`         | One file, byte for byte. Supports `Range`   | A year  |
 
 ```
 extract/question/dt=YYYY-MM-DD/fetch=HH_MM/question.parquet
 extract/answer/dt=YYYY-MM-DD/fetch=HH_MM/answer.parquet
 ```
+
+The derived tables are `summary` (each question's tiers at each snapshot) and `answers` (each
+question's 100 most-picked answers at each snapshot, and any that Krillion added, removed or moved).
+Both take `?v=1&dt=YYYY-MM-DD&until=HH:MM`, and cover that day's snapshots up to and including `until`.
+Until that snapshot exists they're a 404, which isn't cached. `v` goes up when
+what's in them changes, and only the current one works. To add to them, see `src/api/derived.ts`.
 
 `dt` and `fetch` are US Eastern, like the game. `question` is keyed by `(dt, id)`, and
 `answer.id` is the question's number. Files are never rewritten.

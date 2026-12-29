@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { Tier } from "../../api/tables.schema.ts";
+import type { SummaryRow, Tier } from "../../api/tables.schema.ts";
 import {
-  changes,
   columns,
+  edits,
   extremes,
   flows,
+  hours,
   judge,
+  movers,
   robberies,
   search,
   seedFrom,
@@ -104,13 +106,86 @@ it("finds robberies, lowest tier first and from different questions", () => {
   ]);
 });
 
-it("compares the answers in both snapshots", () => {
-  const before = judged(["a", "rare", 1], ["b", "plankton", 5], ["gone", "rare", 7]);
-  const after = judged(["a", "krillion", 4], ["b", "plankton", 6], ["new", "rare", 100]);
-  expect(changes(before, after, 20)).toEqual({
-    moved: 1,
-    picks: 4,
-    moves: [{ id: 1, answer: "a", was: "rare", now: "krillion" }],
+const tierAt = (fetch: string, id: number, tier: Tier, players: number): SummaryRow => ({
+  dt: "2026-12-29",
+  fetch,
+  id,
+  tier,
+  score: POINTS[tier],
+  answers: 1,
+  players,
+  unpicked: 0,
+  unique: 0,
+});
+const follow = (fetch: string, answer: string, players: number, change?: "moved" | "added") => ({
+  dt: "2026-12-29",
+  fetch,
+  id: 1,
+  answer,
+  tier: "deepcut" as const,
+  score: 85,
+  players,
+  change: change ?? null,
+  was: change === "moved" ? ("rare" as const) : null,
+});
+
+describe("trends", () => {
+  it("scores each span by the picks that came in during it", () => {
+    const rows = [
+      tierAt("00_50", 1, "plankton", 10),
+      tierAt("00_50", 2, "rare", 5),
+      tierAt("01_50", 1, "plankton", 10),
+      tierAt("01_50", 1, "krillion", 30),
+      tierAt("01_50", 2, "rare", 6),
+    ];
+    expect(hours(rows, null)).toEqual([
+      { from: "00_00", to: "00_50", picks: 15, points: 70 },
+      { from: "00_50", to: "01_50", picks: 31, points: 160 },
+    ]);
+    expect(hours(rows, 2).map((h) => h.points)).toEqual([60, 60]);
+  });
+
+  it("folds snapshots minutes apart into one, keeping the last", () => {
+    const rows = ["01_50", "02_50", "02_53"].map((f, i) => tierAt(f, 1, "rare", i + 1));
+    expect(hours(rows, null).map((h) => h.to)).toEqual(["01_50", "02_53"]);
+  });
+
+  it("finds the answers whose share swung, in order of their peaks", () => {
+    const times = ["00_50", "01_50", "02_50"];
+    const summaries = times.map((f, i) => tierAt(f, 1, "rare", 100 * (i + 1)));
+    const answers = [
+      ...[50, 100, 150].map((n, i) => follow(times[i] ?? "", "steady", n)),
+      ...[0, 0, 40].map((n, i) => follow(times[i] ?? "", "late", n)),
+      ...[40, 40, 40].map((n, i) => follow(times[i] ?? "", "early", n)),
+    ];
+    const found = movers(summaries, answers, null, 2).movers;
+    expect(found).toMatchObject([
+      { answer: "early", shares: [0.4, 0, 0], peak: 0 },
+      { answer: "late", shares: [0, 0, 0.4], peak: 2 },
+    ]);
+  });
+
+  it("lists Krillion's edits, and when they were made", () => {
+    const summaries = [tierAt("00_50", 1, "rare", 10), tierAt("01_50", 1, "rare", 25)];
+    const answers = [
+      follow("00_50", "a", 1),
+      follow("01_50", "a", 2, "moved"),
+      follow("01_50", "b", 0, "added"),
+    ];
+    expect(edits(summaries, answers)).toEqual({
+      first: "00_50",
+      last: "01_50",
+      picks: 15,
+      edits: [
+        {
+          from: "00_50",
+          to: "01_50",
+          added: 1,
+          removed: 0,
+          moved: [{ id: 1, answer: "a", was: "rare", now: "deepcut" }],
+        },
+      ],
+    });
   });
 });
 
@@ -144,12 +219,10 @@ it("packs every answer's text so it can be cut out again", () => {
 const everything = (rows: Row[]) => {
   const all = judged(...rows);
   const by = { id: null, text: "", from: undefined, to: undefined, desc: true, limit: 50 };
-  const later = judged(...rows.map(([a, , n, id]): Row => [a, "deepcut", n, id]));
   return [
     all,
     extremes(all, 8),
     robberies(all, 1, 3),
-    changes(all, later, 20),
     search(all, { ...by, sort: "bonus" }),
     flows(all, true).toSorted((a, b) => (a.from + a.to < b.from + b.to ? -1 : 1)),
   ];

@@ -47,3 +47,42 @@ export const FileRow = z.object({
   rows: z.number(),
 });
 export type FileRow = z.infer<typeof FileRow>;
+
+/**
+ * Raise this whenever what's in a derived table changes. It's in their URLs as `v`, so nobody gets
+ * an old one out of a cache, and the Worker only answers to the current one.
+ */
+export const DERIVED_VERSION = 1;
+
+/** One row of `/api/derived/summary.parquet`: a question's tier, at one snapshot. */
+export const SummaryRow = z.object({
+  dt: z.string(),
+  fetch: z.string(),
+  id: z.number(),
+  tier: Tier,
+  /** What the tier is worth. */
+  score: z.number(),
+  answers: z.number(),
+  /** Picks so far, like `players` everywhere else. */
+  players: z.number(),
+  /** Answers nobody has picked, and answers exactly one player has. */
+  unpicked: z.number(),
+  unique: z.number(),
+});
+export type SummaryRow = z.infer<typeof SummaryRow>;
+
+/** One row of `/api/derived/answers.parquet`: an answer worth following, at one snapshot. */
+export const FollowedRow = z.object({
+  dt: z.string(),
+  fetch: z.string(),
+  id: z.number(),
+  answer: z.string(),
+  tier: Tier,
+  score: z.number(),
+  players: z.number(),
+  /** What Krillion did to it since the snapshot before. */
+  change: z.enum(["added", "removed", "moved"]).nullable(),
+  /** The tier it had before that. */
+  was: Tier.nullable(),
+});
+export type FollowedRow = z.infer<typeof FollowedRow>;

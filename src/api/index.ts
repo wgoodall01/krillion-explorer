@@ -3,9 +3,10 @@ import { asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { getDb } from "./db/client.ts";
+import { derive, DerivedTable, Period } from "./derived.ts";
 import { fetches, files } from "./db/schema.ts";
-import { indexToParquet, PARQUET_TYPE } from "./parquet.ts";
-import type { FileRow } from "./tables.schema.ts";
+import { PARQUET_TYPE, toParquet } from "./parquet.ts";
+import { DERIVED_VERSION, type FileRow } from "./tables.schema.ts";
 
 export { Fetcher } from "./fetcher.ts";
 
@@ -14,6 +15,8 @@ const IMMUTABLE = "public, max-age=31536000, immutable";
 /** Said out loud everywhere else: Workers Cache sits in front of this Worker, and without a
  * Cache-Control header it's allowed to guess. */
 const NO_STORE = "no-store";
+/** Only changes when `DERIVED_VERSION` does, which changes its URL. */
+const DERIVED = "public, max-age=14400";
 
 const app = new Hono<{ Bindings: Env }>().basePath("/api");
 
@@ -43,7 +46,7 @@ app.get("/files.parquet", async (c) => {
     .innerJoin(fetches, eq(files.fetchId, fetches.id))
     .orderBy(asc(files.filename));
   return parquet(
-    indexToParquet(rows, [
+    toParquet(rows, [
       ["filename", "STRING"],
       ["table_name", "STRING"],
       ["dt", "STRING"],
@@ -70,7 +73,7 @@ app.get("/fetches.parquet", async (c) => {
     .from(fetches)
     .orderBy(asc(fetches.id));
   return parquet(
-    indexToParquet(rows, [
+    toParquet(rows, [
       ["id", "INT32"],
       ["dt", "STRING"],
       ["fetch", "STRING"],
@@ -81,6 +84,24 @@ app.get("/fetches.parquet", async (c) => {
       ["error", "STRING"],
     ]),
   );
+});
+
+/**
+ * `derived/summary.parquet?v=1&dt=2026-12-29&until=11:50` covers that day's snapshots up to 11:50, and
+ * is a 404 until there is one at 11:50. So a table that's been served is complete, and can be cached.
+ * Any `v` but `DERIVED_VERSION` is a 404 too.
+ */
+app.get("/derived/:file", async (c) => {
+  const table = DerivedTable.safeParse(/^(\w+)\.parquet$/.exec(c.req.param("file"))?.[1]);
+  const current = c.req.query("v") === String(DERIVED_VERSION);
+  if (!table.success || !current) return c.text("Not found\n", 404, { "Cache-Control": NO_STORE });
+  const period = Period.safeParse(c.req.query());
+  if (!period.success) {
+    return c.text("Needs dt=YYYY-MM-DD and until=HH:MM\n", 400, { "Cache-Control": NO_STORE });
+  }
+  const body = await derive(c.env, table.data, period.data);
+  if (!body) return c.text("No such snapshot yet\n", 404, { "Cache-Control": NO_STORE });
+  return parquet(body, DERIVED);
 });
 
 /**
@@ -137,9 +158,9 @@ app.onError((error, c) => {
   return c.json({ error: "Internal error" }, 500, { "Cache-Control": NO_STORE });
 });
 
-function parquet(body: ArrayBuffer): Response {
+function parquet(body: ArrayBuffer, cache = NO_STORE): Response {
   return new Response(body, {
-    headers: { "Content-Type": PARQUET_TYPE, "Cache-Control": NO_STORE },
+    headers: { "Content-Type": PARQUET_TYPE, "Cache-Control": cache },
   });
 }
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FileRow } from "../../api/tables.schema.ts";
+import { DERIVED_VERSION, FileRow, FollowedRow, SummaryRow } from "../../api/tables.schema.ts";
 import * as analysis from "./analysis.ts";
 import { readParquet } from "./parquet.ts";
 import type { Judged } from "./tiers.ts";
@@ -31,34 +31,39 @@ async function download(url: string, columns?: string[]) {
   return readParquet(await res.arrayBuffer(), columns);
 }
 
-/** How many snapshots to hold on to. The page compares two, and may be moving to another. */
-const KEEP = 3;
-/** By URL, least recently used first. */
-const snapshots = new Map<string, Promise<Judged[]>>();
-
-function judged(url: string): Promise<Judged[]> {
-  const rows = snapshots.get(url) ?? load(url);
-  snapshots.delete(url);
-  snapshots.set(url, rows);
-  for (const old of snapshots.keys()) {
-    if (snapshots.size <= KEEP) break;
-    snapshots.delete(old);
-  }
-  return rows;
+/** Keep the last few results, so asking again is free. A failure isn't kept. */
+function remember<T>(keep: number, load: (url: string) => Promise<T>) {
+  /** Least recently used first. */
+  const results = new Map<string, Promise<T>>();
+  return (url: string): Promise<T> => {
+    const known = results.get(url);
+    const result = known ?? load(url);
+    if (!known) result.catch(() => results.delete(url));
+    results.delete(url);
+    results.set(url, result);
+    for (const old of results.keys()) {
+      if (results.size <= keep) break;
+      results.delete(old);
+    }
+    return result;
+  };
 }
 
-async function load(url: string): Promise<Judged[]> {
-  try {
-    const rows = await download(url, ["id", "answer", "tier", "score", "players"]);
-    // Our own file, written from `AnswerRow`s, and too many rows to check each one.
-    // eslint-disable-next-line typescript/no-unsafe-type-assertion
-    return analysis.judge(rows as analysis.Answer[]);
-  } catch (error) {
-    // So that asking again tries again.
-    snapshots.delete(url);
-    throw error;
-  }
-}
+/** A snapshot's answers. Two, because the page may be moving from one to another. */
+const judged = remember(2, async (url): Promise<Judged[]> => {
+  const rows = await download(url, ["id", "answer", "tier", "score", "players"]);
+  // Our own file, written from `AnswerRow`s, and too many rows to check each one.
+  // eslint-disable-next-line typescript/no-unsafe-type-assertion
+  return analysis.judge(rows as analysis.Answer[]);
+});
+
+const summaries = remember(2, async (url) => SummaryRow.array().parse(await download(url)));
+const followed = remember(2, async (url) => FollowedRow.array().parse(await download(url)));
+
+/** The day so far, as of a snapshot. */
+type Until = Pick<Snapshot, "dt" | "fetch">;
+const derived = (table: string, { dt, fetch: at }: Until) =>
+  `/api/derived/${table}.parquet?v=${DERIVED_VERSION}&dt=${dt}&until=${at.replace("_", ":")}`;
 
 async function answers({ url, id }: Source): Promise<Judged[]> {
   const rows = await judged(url);
@@ -94,11 +99,6 @@ const methods = {
       .toSorted((a, b) => a.id - b.id);
     return { url: answer, questions, seed: await analysis.seedFrom(questions) };
   },
-  /** Get a snapshot's answers ready, and return their URL. */
-  async load(url: string) {
-    await judged(url);
-    return url;
-  },
   summary: async (source: Source) => analysis.summary(await answers(source)),
   wrongByQuestion: async (source: Source) => analysis.wrongByQuestion(await answers(source)),
   flows: async (source: Source, byPicks: boolean) => analysis.flows(await answers(source), byPicks),
@@ -109,8 +109,24 @@ const methods = {
     analysis.robberies(await answers(source), seed, count),
   columns: async (source: Source, seed: number) => analysis.columns(await answers(source), seed),
   search: async (url: string, by: analysis.Search) => analysis.search(await judged(url), by),
-  changes: async (first: string, latest: string, count: number) =>
-    analysis.changes(...(await Promise.all([judged(first), judged(latest)])), count),
+  hours: async (until: Until, id: number | null) =>
+    analysis.hours(await summaries(derived("summary", until)), id),
+  movers: async (until: Until, id: number | null, count: number) =>
+    analysis.movers(
+      ...(await Promise.all([
+        summaries(derived("summary", until)),
+        followed(derived("answers", until)),
+      ])),
+      id,
+      count,
+    ),
+  edits: async (until: Until) =>
+    analysis.edits(
+      ...(await Promise.all([
+        summaries(derived("summary", until)),
+        followed(derived("answers", until)),
+      ])),
+    ),
 };
 export type Methods = typeof methods;
 

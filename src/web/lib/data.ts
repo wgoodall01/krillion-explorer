@@ -73,17 +73,6 @@ export function useSnapshot(snapshot: Snapshot) {
   });
 }
 
-/** Only a snapshot's answers, to compare another with. The data is their URL. */
-export function useJudged(snapshot: Snapshot) {
-  return useQuery({
-    queryKey: ["load", snapshot.answer],
-    queryFn: () => ask("load", snapshot.answer),
-    staleTime: Infinity,
-    placeholderData: keepPreviousData,
-    retry,
-  });
-}
-
 /** Something worked out from a snapshot. A snapshot never changes, so neither does the answer. */
 export function useAnalysis<M extends keyof Methods>(method: M, ...args: Args<M>) {
   return useQuery({
@@ -95,6 +84,20 @@ export function useAnalysis<M extends keyof Methods>(method: M, ...args: Args<M>
     // it rather than leave a hole in the page.
     retry: 1,
     throwOnError: true,
+  });
+}
+
+/**
+ * Something worked out from the whole day so far. It's a download the rest of the page can do
+ * without, so a failure is for its own section to show.
+ */
+export function useTrend<M extends "hours" | "movers" | "edits">(method: M, ...args: Args<M>) {
+  return useQuery({
+    queryKey: [method, ...args],
+    queryFn: () => ask(method, ...args),
+    staleTime: Infinity,
+    placeholderData: keepPreviousData,
+    retry,
   });
 }
 

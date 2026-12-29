@@ -1,4 +1,10 @@
-import { type AnswerRow, type Tier, TIERS } from "../../api/tables.schema.ts";
+import {
+  type AnswerRow,
+  type FollowedRow,
+  type SummaryRow,
+  type Tier,
+  TIERS,
+} from "../../api/tables.schema.ts";
 import type { Judged } from "./tiers.ts";
 
 /**
@@ -177,23 +183,132 @@ export function robberies(rows: readonly Judged[], seed: number, count: number) 
   };
 }
 
-const key = (a: Judged) => `${a.id} ${a.answer}`;
+/** `HH_MM` as minutes since midnight. */
+export const minutes = (fetch: string) => Number(fetch.slice(0, 2)) * 60 + Number(fetch.slice(3));
 
-/** What moved between two snapshots, counting only the answers in both. */
-export function changes(before: readonly Judged[], after: readonly Judged[], count: number) {
-  const earlier = new Map(before.map((a) => [key(a), a]));
-  const both = after.flatMap((now) => {
-    const was = earlier.get(key(now));
-    return was ? [{ was, now }] : [];
+/** The picks between two snapshots. The first span of a day starts at midnight. */
+export type Span = { from: string; to: string };
+
+/** Two snapshots closer than this, from a manual fetch, count as one. */
+const SHORTEST = 30;
+
+function spansOf(fetches: readonly string[]): Span[] {
+  const ends: string[] = [];
+  for (const fetch of [...new Set(fetches)].toSorted(compare)) {
+    // The later one, so the last snapshot always counts.
+    if (minutes(fetch) - minutes(ends.at(-1) ?? "00_00") < SHORTEST) ends.pop();
+    ends.push(fetch);
+  }
+  return ends.map((to, i) => ({ from: ends[i - 1] ?? "00_00", to }));
+}
+
+/** How a running total grew over each span. */
+const growth = (spans: readonly Span[], totals: ReadonlyMap<string, number>) =>
+  spans.map(({ from, to }) => (totals.get(to) ?? 0) - (totals.get(from) ?? 0));
+
+/** One question's running totals by snapshot. */
+function runningTotals(rows: readonly SummaryRow[], value: (row: SummaryRow) => number) {
+  const by = new Map<string, number>();
+  for (const row of rows) by.set(row.fetch, (by.get(row.fetch) ?? 0) + value(row));
+  return by;
+}
+
+/**
+ * How well people did over each span: what an average pick scored, added up over the questions. So
+ * for all seven it's an average game, out of 700.
+ */
+export function hours(rows: readonly SummaryRow[], id: number | null) {
+  const spans = spansOf(rows.map((row) => row.fetch));
+  const questions = byQuestion(rows)
+    .filter(([question]) => id === null || question === id)
+    .map(([, mine]) => ({
+      picks: growth(
+        spans,
+        runningTotals(mine, (row) => row.players),
+      ),
+      points: growth(
+        spans,
+        runningTotals(mine, (row) => row.players * row.score),
+      ),
+    }));
+  return spans.map((span, i) => ({
+    ...span,
+    picks: sum(questions, (q) => q.picks[i] ?? 0),
+    points: sum(questions, (q) => share(q.points[i] ?? 0, q.picks[i] ?? 0)),
+  }));
+}
+export type Hour = ReturnType<typeof hours>[number];
+
+/** The answers whose share of their question's picks swung the most, in order of when they peaked. */
+export function movers(
+  summaries: readonly SummaryRow[],
+  answers: readonly FollowedRow[],
+  id: number | null,
+  count: number,
+) {
+  const spans = spansOf(summaries.map((row) => row.fetch));
+  if (spans.length < 3) return { spans, movers: [] };
+  const picks = new Map(
+    byQuestion(summaries).map(([q, mine]) => [
+      q,
+      growth(
+        spans,
+        runningTotals(mine, (r) => r.players),
+      ),
+    ]),
+  );
+  const mine = answers.filter((a) => id === null || a.id === id);
+  const found = [...groupBy(mine, (a) => `${a.id} ${a.answer}`).values()].flatMap((rows) => {
+    const last = rows.at(-1);
+    if (!last || last.fetch !== spans.at(-1)?.to) return [];
+    const whole = picks.get(last.id) ?? [];
+    const grew = growth(spans, new Map(rows.map((a) => [a.fetch, a.players])));
+    const shares = grew.map((n, i) => share(n, whole[i] ?? 0));
+    const [high, low] = [Math.max(...shares), Math.min(...shares)];
+    // Chance alone moves a share by about its square root, so that's what a swing is measured in.
+    const swing = share(high - low, Math.sqrt(sum(shares, (s) => s) / shares.length));
+    const { answer, tier } = last;
+    return [{ id: last.id, answer, tier, shares, high, low, peak: shares.indexOf(high), swing }];
   });
-  const moved = both.filter(({ was, now }) => was.tier !== now.tier);
   return {
-    moved: moved.length,
-    picks: sum(both, ({ was, now }) => now.players - was.players),
-    moves: moved
-      .toSorted((a, b) => tiebreak(a.now, b.now))
+    spans,
+    movers: found
+      .toSorted((a, b) => b.swing - a.swing || compare(a.answer, b.answer) || a.id - b.id)
       .slice(0, count)
-      .map(({ was, now }) => ({ id: now.id, answer: now.answer, was: was.tier, now: now.tier })),
+      .toSorted((a, b) => a.peak - b.peak || compare(a.answer, b.answer) || a.id - b.id),
+  };
+}
+export type Mover = ReturnType<typeof movers>["movers"][number];
+
+/** Each time Krillion changed its answers, and how many picks came in while we watched. */
+export function edits(summaries: readonly SummaryRow[], answers: readonly FollowedRow[]) {
+  const picks = runningTotals(summaries, (row) => row.players);
+  const fetches = [...picks.keys()].toSorted(compare);
+  const [first = "", last = ""] = [fetches[0], fetches.at(-1)];
+  const changed = groupBy(
+    answers.filter((a) => a.change !== null),
+    (a) => a.fetch,
+  );
+  return {
+    first,
+    last,
+    picks: (picks.get(last) ?? 0) - (picks.get(first) ?? 0),
+    edits: fetches.flatMap((to, i) => {
+      const rows = changed.get(to);
+      if (!rows) return [];
+      const moved = rows
+        .filter((a) => a.change === "moved")
+        .toSorted((a, b) => b.players - a.players || compare(a.answer, b.answer) || a.id - b.id);
+      return [
+        {
+          from: fetches[i - 1] ?? "00_00",
+          to,
+          added: rows.filter((a) => a.change === "added").length,
+          removed: rows.filter((a) => a.change === "removed").length,
+          moved: moved.map(({ id, answer, was, tier }) => ({ id, answer, was, now: tier })),
+        },
+      ];
+    }),
   };
 }
 

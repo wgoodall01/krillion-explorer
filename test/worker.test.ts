@@ -1,7 +1,11 @@
 import { reset, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { migrate } from "../src/api/db/client.ts";
+import { getDb, migrate } from "../src/api/db/client.ts";
+import { fetches, files } from "../src/api/db/schema.ts";
+import { answersToParquet } from "../src/api/parquet.ts";
+import { POINTS } from "../src/web/lib/tiers.ts";
+import type { Tier } from "../src/api/tables.schema.ts";
 import { partitionFor } from "../src/api/time.ts";
 import { readParquet } from "../src/web/lib/parquet.ts";
 import { fakeKrillion } from "./fake_krillion.ts";
@@ -37,16 +41,16 @@ describe("the manual trigger", () => {
   it("extracts, stores and indexes both tables", async () => {
     const res = await trigger();
     expect(res.status).toBe(200);
-    const files = await rows("files.parquet");
-    expect(files).toMatchObject([
+    const listed = await rows("files.parquet");
+    expect(listed).toMatchObject([
       { table_name: "answer", dt: today(), rows: 5 },
       { table_name: "question", dt: today(), rows: 2 },
     ]);
-    expect(files[0]?.filename).toMatch(
+    expect(listed[0]?.filename).toMatch(
       /^extract\/answer\/dt=\d{4}-\d\d-\d\d\/fetch=\d\d_\d\d\/answer\.parquet$/,
     );
 
-    expect(await rows(`data/${files[0]?.filename}`)).toEqual([
+    expect(await rows(`data/${listed[0]?.filename}`)).toEqual([
       {
         id: 1,
         answer: "Bhutan",
@@ -167,5 +171,93 @@ describe("caching", () => {
     expect(past.status).toBe(200);
     expect(past.headers.get("Content-Length")).toBe(String(file?.bytes));
     await past.body?.cancel();
+  });
+});
+
+describe("derived tables", () => {
+  const dt = "2026-12-29";
+  type Row = [id: number, answer: string, tier: Tier, players: number];
+  async function snapshot(fetch: string, ...answered: Row[]) {
+    const filename = `extract/answer/dt=${dt}/fetch=${fetch}/answer.parquet`;
+    const db = await getDb(env.DB);
+    const [row] = await db
+      .insert(fetches)
+      .values({ dt, fetch, status: "ok", trigger: "cron", startedAt: "" })
+      .returning({ id: fetches.id });
+    const answers = answered.map(([id, answer, tier, players]) => {
+      return { id, answer, tier, players, score: POINTS[tier], quip: null };
+    });
+    const body = answersToParquet(answers);
+    await env.BUCKET.put(filename, body);
+    const fetchId = row?.id ?? 0;
+    const file = {
+      fetchId,
+      tableName: "answer" as const,
+      filename,
+      bytes: 0,
+      rows: answers.length,
+    };
+    await db.insert(files).values(file);
+  }
+  const url = (table: string, until: string) =>
+    `derived/${table}.parquet?v=1&dt=${dt}&until=${until}`;
+
+  beforeEach(async () => {
+    await snapshot("00_50", [1, "b", "rare", 1], [1, "c", "rare", 5], [2, "a", "krillion", 0]);
+    await snapshot("01_50", [1, "a", "rare", 2], [1, "b", "deepcut", 4], [2, "a", "krillion", 1]);
+    await snapshot("02_50", [1, "a", "rare", 9], [1, "b", "deepcut", 4], [2, "a", "krillion", 1]);
+  });
+
+  it("adds up each tier at each snapshot, and stops at `until`", async () => {
+    const at = { dt, fetch: "00_50" };
+    const found = await rows(url("summary", "01:50"));
+    expect(found.filter((r) => r.fetch === "00_50")).toEqual([
+      { ...at, id: 1, tier: "rare", score: 60, answers: 2, players: 6, unpicked: 0, unique: 1 },
+      {
+        ...at,
+        id: 2,
+        tier: "krillion",
+        score: 100,
+        answers: 1,
+        players: 0,
+        unpicked: 1,
+        unique: 0,
+      },
+    ]);
+    expect(new Set(found.map((r) => r.fetch))).toEqual(new Set(["00_50", "01_50"]));
+  });
+
+  it("follows answers, and says what Krillion changed", async () => {
+    const found = await rows(url("answers", "02:50"));
+    expect(found.map((r) => [r.fetch, r.id, r.answer, r.players, r.change, r.was])).toEqual([
+      ["00_50", 1, "b", 1, null, null],
+      ["00_50", 2, "a", 0, null, null],
+      ["01_50", 1, "a", 2, "added", null],
+      ["01_50", 1, "b", 4, "moved", "rare"],
+      ["01_50", 1, "c", 5, "removed", "rare"],
+      ["01_50", 2, "a", 1, null, null],
+      ["02_50", 1, "a", 9, null, null],
+      ["02_50", 1, "b", 4, null, null],
+      ["02_50", 2, "a", 1, null, null],
+    ]);
+  });
+
+  it("can be cached, but only once `until` is in", async () => {
+    const res = await get(url("summary", "02:50"));
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=14400");
+    await res.body?.cancel();
+    for (const [path, status] of [
+      [url("summary", "03:50"), 404],
+      [url("summary", "02:49"), 404],
+      [url("nonsense", "02:50"), 404],
+      [url("summary", "02:50").replace("v=1", "v=2"), 404],
+      [url("summary", "02:50").replace("v=1&", ""), 404],
+      [url("summary", "2:50"), 400],
+      ["derived/summary.parquet?v=1", 400],
+    ] as const) {
+      const bad = await get(path);
+      expect([bad.status, bad.headers.get("Cache-Control")], path).toEqual([status, "no-store"]);
+      await bad.body?.cancel();
+    }
   });
 });
