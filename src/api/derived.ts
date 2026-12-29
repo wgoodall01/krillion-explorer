@@ -1,3 +1,4 @@
+import { DurableObject } from "cloudflare:workers";
 import { and, asc, eq, lte } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "./db/client.ts";
@@ -194,9 +195,29 @@ function edits(
 
 const TABLES = { summary, answers };
 export const DerivedTable = z.enum(["summary", "answers"]);
+export type DerivedTable = z.infer<typeof DerivedTable>;
 
-/** The file, or `null` if there's no snapshot at `until`. */
-export async function derive(env: Env, table: z.infer<typeof DerivedTable>, period: Period) {
-  const snapshots = await snapshotsOf(env, period);
-  return snapshots && TABLES[table](env, period.dt, snapshots);
+/**
+ * Works out one table, for one period. Its own object for each, so visitors who ask for the same
+ * one at once share the work, and nobody holds up the `Fetcher`.
+ *
+ * It's a Durable Object for the CPU time: a day takes seconds, and a plain request may only get
+ * 10 ms. It stores nothing.
+ */
+export class Deriver extends DurableObject<Env> {
+  private _result: Promise<ArrayBuffer | null> | null = null;
+
+  /** The file, or `null` if there's no snapshot at `until`. */
+  async run(table: DerivedTable, period: Period): Promise<ArrayBuffer | null> {
+    this._result ??= this._derive(table, period).finally(() => {
+      // Once it's served it's in the cache. If it failed, or it was too early, ask again.
+      this._result = null;
+    });
+    return this._result;
+  }
+
+  private async _derive(table: DerivedTable, period: Period): Promise<ArrayBuffer | null> {
+    const snapshots = await snapshotsOf(this.env, period);
+    return snapshots && TABLES[table](this.env, period.dt, snapshots);
+  }
 }

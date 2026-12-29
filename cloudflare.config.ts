@@ -15,7 +15,10 @@ export default defineConfig({
     cache: { enabled: true, crossVersionCache: true },
     observability: { enabled: true },
     triggers: [triggers.scheduled({ schedule: "50 * * * *" })],
-    exports: { Fetcher: exports.durableObject({ storage: "sqlite" }) },
+    exports: {
+      Fetcher: exports.durableObject({ storage: "sqlite" }),
+      Deriver: exports.durableObject({ storage: "sqlite" }),
+    },
     env: {
       BUCKET: bindings.r2({ name }),
       DB: bindings.d1({ name }),

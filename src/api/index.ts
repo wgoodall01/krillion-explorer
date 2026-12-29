@@ -3,11 +3,12 @@ import { asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { getDb } from "./db/client.ts";
-import { derive, DerivedTable, Period } from "./derived.ts";
+import { DerivedTable, Period } from "./derived.ts";
 import { fetches, files } from "./db/schema.ts";
 import { PARQUET_TYPE, toParquet } from "./parquet.ts";
 import { DERIVED_VERSION, type FileRow } from "./tables.schema.ts";
 
+export { Deriver } from "./derived.ts";
 export { Fetcher } from "./fetcher.ts";
 
 /** Objects are written once under a unique key and never change. */
@@ -99,7 +100,9 @@ app.get("/derived/:file", async (c) => {
   if (!period.success) {
     return c.text("Needs dt=YYYY-MM-DD and until=HH:MM\n", 400, { "Cache-Control": NO_STORE });
   }
-  const body = await derive(c.env, table.data, period.data);
+  const { dt, until } = period.data;
+  const deriver = exports.Deriver.getByName(`${table.data} ${dt} ${until}`);
+  const body = await deriver.run(table.data, { dt, until });
   if (!body) return c.text("No such snapshot yet\n", 404, { "Cache-Control": NO_STORE });
   return parquet(body, DERIVED);
 });

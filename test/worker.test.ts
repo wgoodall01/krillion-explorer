@@ -242,6 +242,15 @@ describe("derived tables", () => {
     ]);
   });
 
+  it("shares the work, and doesn't remember that a snapshot wasn't in yet", async () => {
+    const path = url("summary", "03:50");
+    expect((await get(path)).status).toBe(404);
+    await snapshot("03_50", [1, "a", "rare", 10]);
+    const both = await Promise.all([rows(path), rows(path)]);
+    expect(both[0].at(-1)).toMatchObject({ fetch: "03_50", players: 10 });
+    expect(both[1]).toEqual(both[0]);
+  });
+
   it("can be cached, but only once `until` is in", async () => {
     const res = await get(url("summary", "02:50"));
     expect(res.headers.get("Cache-Control")).toBe("public, max-age=14400");
