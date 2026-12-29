@@ -5,6 +5,7 @@ import { DepthChart } from "./charts/DepthChart.tsx";
 import { Sankey } from "./charts/Sankey.tsx";
 import { type Snapshot, useRows, useSnapshots, today, useJudged, parquet } from "./lib/data.ts";
 import { compact, dayLabel, percent, timeLabel } from "./lib/format.ts";
+import { CheatingNote, EarnedLabel } from "./Cheating.tsx";
 import { useParam } from "./lib/hooks.ts";
 import { Loader } from "./Loader.tsx";
 import { Advanced } from "./sections/Advanced.tsx";
@@ -242,12 +243,15 @@ function Report({
         <Advanced />
       </Section>
 
-      <footer className="pt-20 text-sm text-muted">
-        A fan project, not affiliated with{" "}
-        <a href="https://krillion.io" className="underline underline-offset-4">
-          Krillion
-        </a>
-        . The tier icons are Krillion's.
+      <footer className="space-y-4 pt-20 text-sm text-muted">
+        <CheatingNote />
+        <p>
+          A fan project, not affiliated with{" "}
+          <a href="https://krillion.io" className="underline underline-offset-4">
+            Krillion
+          </a>
+          . The tier icons are Krillion's.
+        </p>
       </footer>
     </main>
   );
@@ -263,7 +267,8 @@ function FlowChip({ flow, onClear }: { flow: string; onClear: () => void }) {
       onClick={onClear}
       className="cursor-pointer rounded-md border border-line px-3 text-sm hover:bg-raised"
     >
-      <TierLabel tier={from} /> to <TierLabel tier={to} /> <span aria-hidden>×</span>
+      <TierLabel tier={from} /> to <EarnedLabel tier={from} earned={to} />{" "}
+      <span aria-hidden>×</span>
       <span className="sr-only">, show every answer</span>
     </button>
   );

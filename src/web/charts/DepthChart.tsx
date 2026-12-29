@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type Answers, useAnswers } from "../lib/data.ts";
 import { compact, full, signed, TIER_COLORS, TIER_ICONS } from "../lib/format.ts";
 import { useWidth } from "../lib/hooks.ts";
+import { EarnedLabel } from "../Cheating.tsx";
 import { TierLabel } from "../TierLabel.tsx";
 import { Tooltip } from "./Tooltip.tsx";
 
@@ -421,7 +422,7 @@ function Details({
           ", rightly"
         ) : (
           <>
-            , but picked like <TierLabel tier={earned} /> ({signed(bonus)})
+            , but picked like <EarnedLabel tier={tier} earned={earned} /> ({signed(bonus)})
           </>
         )}
       </p>

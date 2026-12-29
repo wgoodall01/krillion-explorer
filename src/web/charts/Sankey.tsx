@@ -13,6 +13,7 @@ import {
 } from "../lib/format.ts";
 import { useWidth } from "../lib/hooks.ts";
 import { POINTS, Verdict } from "../lib/tiers.ts";
+import { CHEATING, EarnedLabel } from "../Cheating.tsx";
 import { TierLabel } from "../TierLabel.tsx";
 import { type At, Tooltip } from "./Tooltip.tsx";
 
@@ -196,9 +197,18 @@ export function Sankey({
                 <tspan className="font-semibold" fill={TIER_COLORS[n.tier]}>
                   {TIER_NAMES[n.tier]}
                 </tspan>
-                <tspan x={margin - 36} dy="1.25em" className="fill-muted text-sm">
-                  {n.total ? `${percent(n.wrong)} wrong` : "none"}
-                </tspan>
+                {n.tier === "krillion" && n.wrong > 0 ? (
+                  // All of it, because an asterisk is too small to hit in an SVG.
+                  <a href={CHEATING}>
+                    <tspan x={margin - 36} dy="1.25em" className="fill-muted text-sm">
+                      {percent(n.wrong)} wrong*
+                    </tspan>
+                  </a>
+                ) : (
+                  <tspan x={margin - 36} dy="1.25em" className="fill-muted text-sm">
+                    {n.total ? `${percent(n.wrong)} wrong` : "none"}
+                  </tspan>
+                )}
               </text>
             </g>
           ))}
@@ -233,7 +243,7 @@ export function Sankey({
               ", rightly"
             ) : (
               <>
-                , but picked like <TierLabel tier={hover.flow.to} />
+                , but picked like <EarnedLabel tier={hover.flow.from} earned={hover.flow.to} />
               </>
             )}
           </p>

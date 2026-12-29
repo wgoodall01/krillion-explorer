@@ -5,6 +5,7 @@ import { useRows } from "../lib/data.ts";
 import { finePercent, full, signed } from "../lib/format.ts";
 import { Judged } from "../lib/tiers.ts";
 import { Select } from "../Select.tsx";
+import { EarnedLabel } from "../Cheating.tsx";
 import { TierLabel } from "../TierLabel.tsx";
 
 const PAGE = 50;
@@ -111,7 +112,7 @@ export function AnswerTable({
               ", rightly "
             ) : (
               <>
-                , picked like <TierLabel tier={to} />{" "}
+                , picked like <EarnedLabel tier={from} earned={to} />{" "}
               </>
             )}
             <span aria-hidden>×</span>
@@ -171,7 +172,7 @@ export function AnswerTable({
                     <TierLabel tier={a.tier} />
                   </td>
                   <td>
-                    <TierLabel tier={a.earned} />
+                    <EarnedLabel tier={a.tier} earned={a.earned} link />
                   </td>
                   <td className="text-right whitespace-nowrap tabular-nums">{signed(a.bonus)}</td>
                   <td className="text-right tabular-nums">{full(a.players)}</td>

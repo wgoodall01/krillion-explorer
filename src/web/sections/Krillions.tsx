@@ -1,4 +1,5 @@
 import type { QuestionRow } from "../../api/tables.schema.ts";
+import { CheatingMark } from "../Cheating.tsx";
 import { useRows } from "../lib/data.ts";
 import { full, ordinal, TIER_ICONS } from "../lib/format.ts";
 import { Judged } from "../lib/tiers.ts";
@@ -17,6 +18,7 @@ export function Krillions({
       <p className="mb-6 max-w-2xl text-muted">
         One answer per question is worth the full 100 points. If that meant the rarest, each would
         come last.
+        <CheatingMark />
       </p>
       <ul className="grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
         {rows.data?.map((a) => {
