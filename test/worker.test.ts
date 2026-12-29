@@ -64,7 +64,7 @@ describe("the manual trigger", () => {
       { id: 2, answer: "$werve", tier: "rare", score: 60, players: 3, quip: null },
       { id: 2, answer: "Çatal", tier: "schooler", score: 30, players: 0, quip: null },
     ]);
-    expect(await rows(`data/${files[1]?.filename}`)).toMatchObject([
+    expect(await rows(`data/${listed[1]?.filename}`)).toMatchObject([
       { id: 1, day_number: 166, answers: 3, players: 1063250 },
       { id: 2, answers: 2, players: 3 },
     ]);
